@@ -466,7 +466,7 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   <option value="419">419 — Rendimentos em criptoativos (2024+)</option>
 </datalist>
 <div class="tabela-scroll"><table id="tabelaAnexoA">
-  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Retenção (€)</th><th>Contribuições (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
+  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Retenção (€)</th><th>Contribuições (€)</th><th>Quotizações sindicais (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -474,6 +474,43 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   <span class="ferramentas-excel"><button type="button" onclick="descarregarModeloXLSX('tabelaAnexoA')">Descarregar modelo (Excel)</button>
   <button type="button" onclick="iniciarImportacaoXLSX('tabelaAnexoA')">Importar Excel preenchido</button></span>
 </div>
+
+<details class="quadro"><summary>Regimes especiais do titular (ferramenta de apoio ao cálculo)</summary>
+<p class="aviso-topo">
+  Só para o cálculo da estimativa — a deficiência do próprio titular e o ano do regime do
+  IRS Jovem ainda não têm campo oficial confirmado no XML do Modelo 3 (o nome exato do
+  campo não foi validado contra um exemplo real), por isso <strong>não são exportados</strong>
+  na declaração; a opção pelo regime do IRS Jovem (sem o ano) é exportada no campo oficial
+  do Quadro 4G do Anexo A (<code>AnexoAq04FT02</code>).
+</p>
+<div class="row">
+  <div><label>Opta pelo englobamento das pensões de alimentos recebidas? <small class="hint">(código 405 — sem isso, tributação autónoma a 20%, art.º 72.º)</small></label>
+    <select id="aRegimesOptaEnglobamentoPensoes"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+</div>
+<div class="row">
+  <div><label>Sujeito passivo A tem deficiência? <small class="hint">(art.º 56.º-A — só 85% do rendimento conta)</small></label>
+    <input type="checkbox" id="aRegimesDeficienciaA">
+  </div>
+  <div><label>Sujeito passivo A — opta pelo IRS Jovem? <small class="hint">(art.º 12.º-B, até 35 anos)</small></label>
+    <input type="checkbox" id="aRegimesIrsJovemOptaA">
+  </div>
+  <div><label>Sujeito passivo A — ano do regime IRS Jovem <small class="hint">(1 a 10 — só para o cálculo)</small></label>
+    <input type="number" id="aRegimesIrsJovemAnoA" min="1" max="10" size="4">
+  </div>
+</div>
+<div class="row" id="aRegimesLinhaB" style="display:none">
+  <div><label>Sujeito passivo B tem deficiência? <small class="hint">(art.º 56.º-A — só 85% do rendimento conta)</small></label>
+    <input type="checkbox" id="aRegimesDeficienciaB">
+  </div>
+  <div><label>Sujeito passivo B — opta pelo IRS Jovem? <small class="hint">(art.º 12.º-B, até 35 anos)</small></label>
+    <input type="checkbox" id="aRegimesIrsJovemOptaB">
+  </div>
+  <div><label>Sujeito passivo B — ano do regime IRS Jovem <small class="hint">(1 a 10 — só para o cálculo)</small></label>
+    <input type="number" id="aRegimesIrsJovemAnoB" min="1" max="10" size="4">
+  </div>
+</div>
+</details>
 </div>
 
 <div class="painel" id="painel-anexoB">
@@ -2420,10 +2457,48 @@ const PARAMETROS_2025 = {
     { ate: 83696, taxa: 0.45  },
     { ate: null,  taxa: 0.48  }
   ],
+  // Art.º 25.º, n.º 1, al. a) e n.º 2, do CIRS: 8,54×IAS (= 4462,15€ em 2025), ou as
+  // contribuições obrigatórias para segurança social/subsistemas de saúde se excederem
+  // esse valor — por cada titular que tenha rendimentos de Categoria A.
   deducaoEspecificaCategoriaA: {
-    minimo: 4462.15,
-    descricao: "Maior valor entre este mínimo e as contribuições obrigatórias efetivamente descontadas (SS/CGA/ADSE)."
+    coeficienteIAS: 8.54,
+    descricao: "Maior valor entre 8,54×IAS e as contribuições obrigatórias efetivamente descontadas (SS/CGA/ADSE), por titular."
   },
+  // Art.º 25.º, n.º 1, al. c): quotizações sindicais dedutíveis, majoradas em 100%, até
+  // 1% do rendimento bruto de Categoria A desse sujeito passivo (ou seja, até 2% do bruto
+  // depois de majoradas).
+  quotizacoesSindicaisCategoriaA: {
+    limitePercentualBruto: 0.01,
+    majoracao: 1.00
+  },
+  // Art.º 56.º-A do CIRS: só 85% do rendimento bruto de Categoria A (e B) de um sujeito
+  // passivo com deficiência conta para efeitos de IRS, com um limite de exclusão de
+  // €2.500 por categoria.
+  art56ADeficiencia: {
+    percentagemConsiderada: 0.85,
+    exclusaoMaxima: 2500
+  },
+  // Art.º 12.º-A do CIRS (ex-residentes): exclusão de 50% dos rendimentos de trabalho
+  // dependente/empresariais, até ao limite superior do 1.º escalão da taxa adicional de
+  // solidariedade (art.º 68.º-A, n.º 1 — tabela que começa em €80.000, não a tabela geral
+  // de taxas do art.º 68.º) — esse 1.º escalão vai de €80.000 a €250.000, logo o limite é
+  // €250.000. Não modela o prazo de 5 anos em si (assume-se que só se preenchem os
+  // códigos 410/411 nos anos em que o regime se aplica).
+  exResidentesCategoriaA: {
+    percentagemExcluida: 0.50,
+    limiteExclusao: 250000
+  },
+  // Art.º 12.º-B do CIRS (IRS Jovem), redação em vigor desde 2025-01-01: isenção parcial
+  // dos rendimentos de Categoria A/B nos primeiros 10 anos de obtenção de rendimentos,
+  // com o limite de 55×IAS. Só a fórmula atual — não cobre os sub-regimes de quem entrou
+  // no regime em 2020-2024 (fórmulas antigas, diferentes).
+  irsJovem2025: {
+    limiteIAS: 55,
+    percentagemPorAno: { 1: 1.00, 2: 0.75, 3: 0.75, 4: 0.75, 5: 0.50, 6: 0.50, 7: 0.50, 8: 0.25, 9: 0.25, 10: 0.25 }
+  },
+  // Pensões de alimentos recebidas (Anexo A, código 405): tributação autónoma a 20%
+  // (art.º 72.º, n.º 9, CIRS), salvo opção pelo englobamento (n.º 13 do mesmo artigo).
+  taxaEspecialPensoesAlimentos: 0.20,
   deducoesColeta: {
     porDependente1: 600,
     porDependenteAdicional: 750,
@@ -2620,8 +2695,12 @@ if (typeof module !== "undefined" && module.exports) {
 
 (function (root) {
 
+  // Soma simples e "em bruto" de todas as linhas do Anexo A, tal como preenchidas — sem
+  // nenhuma das exclusões por código abaixo. Serve só para apresentação (ex: carta ao
+  // cliente, "rendimento bruto" por categoria); o valor realmente tributável é apurado
+  // por `processarCategoriaA`.
   function somaRendimentosCategoriaA(linhasAnexoA) {
-    return linhasAnexoA.reduce((acc, linha) => {
+    return (linhasAnexoA || []).reduce((acc, linha) => {
       acc.rendimentos += Number(linha.rendimentos) || 0;
       acc.retencoes += Number(linha.retencoes) || 0;
       acc.contribuicoes += Number(linha.contribuicoes) || 0;
@@ -2629,13 +2708,120 @@ if (typeof module !== "undefined" && module.exports) {
     }, { rendimentos: 0, retencoes: 0, contribuicoes: 0 });
   }
 
-  // A dedução específica só se aplica quando há de facto rendimento de categoria A/H
-  // (sem isso, não faz sentido aplicar o mínimo — reflete o "Rendimento Global: 0,00"
-  // e "Deduções Específicas: 0,00" que aparece na Demonstração de Liquidação da AT
-  // quando não há rendimentos dessa categoria).
-  function deducaoEspecificaCategoriaA(rendimentoBrutoA, contribuicoesObrigatorias, parametros) {
-    if (!rendimentoBrutoA) return 0;
-    return Math.max(contribuicoesObrigatorias, parametros.deducaoEspecificaCategoriaA.minimo);
+  // Agrupa as linhas do Anexo A por titular (A/B — dependentes com rendimentos próprios,
+  // titular "D1", ficam num grupo à parte) e separa, código a código, o que tem um
+  // tratamento fiscal diferente do rendimento de trabalho/pensão normal:
+  //  - 405 (pensões de alimentos): tributação autónoma a 20% (art.º 72.º, n.º 9), fora do
+  //    englobamento — salvo opção pelo englobamento (n.º 13 do mesmo artigo), em que entra
+  //    como rendimento normal;
+  //  - 406 (rendas temporárias/vitalícias): só 35% é tributável quando não há discriminação
+  //    da parte de capital (art.º 54.º, n.º 2 — a exclusão de 65% mais simples e comum);
+  //  - 410/411 (ex-residentes): exclusão de 50%, art.º 12.º-A, com o limite do 1.º escalão
+  //    da taxa adicional de solidariedade (art.º 68.º-A, n.º 1 — não o 1.º escalão geral).
+  // Retenções/contribuições/quotizações somam-se sempre, independentemente do código.
+  function agruparLinhasCategoriaAPorTitular(linhasAnexoA, optaEnglobamentoPensoesAlimentos) {
+    const vazio = () => ({ normal: 0, renda406: 0, exResidente410411: 0, retencoes: 0, contribuicoes: 0, quotizacoes: 0 });
+    const porTitular = { A: vazio(), B: vazio(), D1: vazio() };
+    let pensaoAlimentos405 = 0;
+
+    (linhasAnexoA || []).forEach(linha => {
+      const titular = porTitular[linha.titular] ? linha.titular : "D1";
+      const bucket = porTitular[titular];
+      const codigo = Number(linha.codRendimento);
+      const bruto = Number(linha.rendimentos) || 0;
+
+      if (codigo === 405 && !optaEnglobamentoPensoesAlimentos) {
+        pensaoAlimentos405 += bruto;
+      } else if (codigo === 410 || codigo === 411) {
+        bucket.exResidente410411 += bruto;
+      } else if (codigo === 406) {
+        bucket.renda406 += bruto;
+      } else {
+        bucket.normal += bruto;
+      }
+
+      bucket.retencoes += Number(linha.retencoes) || 0;
+      bucket.contribuicoes += Number(linha.contribuicoes) || 0;
+      bucket.quotizacoes += Number(linha.quotizacoes) || 0;
+    });
+
+    return { porTitular, pensaoAlimentos405 };
+  }
+
+  function percentagemIsencaoIrsJovem(anoRegime, parametros) {
+    return parametros.irsJovem2025.percentagemPorAno[Number(anoRegime)] || 0;
+  }
+
+  // Apura o rendimento tributável e a dedução específica de um titular (A, B, ou os
+  // dependentes com rendimentos próprios — "D1", que não têm direito a deficiência/IRS
+  // Jovem, regimes pessoais do sujeito passivo). `regime` traz as opções desse titular:
+  // { deficiencia, irsJovemOpta, irsJovemAno }.
+  function processarCategoriaATitular(dados, regime, parametros) {
+    const r = regime || {};
+
+    const exclusaoExResidente = Math.min(
+      dados.exResidente410411 * parametros.exResidentesCategoriaA.percentagemExcluida,
+      parametros.exResidentesCategoriaA.limiteExclusao
+    );
+    const brutoTotal = dados.normal + dados.renda406 + dados.exResidente410411;
+    let tributavel = dados.normal + dados.renda406 * 0.35 + (dados.exResidente410411 - exclusaoExResidente);
+
+    let exclusaoDeficiencia = 0;
+    if (r.deficiencia) {
+      exclusaoDeficiencia = Math.min(
+        tributavel * (1 - parametros.art56ADeficiencia.percentagemConsiderada),
+        parametros.art56ADeficiencia.exclusaoMaxima
+      );
+      tributavel -= exclusaoDeficiencia;
+    }
+
+    let isencaoIrsJovem = 0;
+    if (r.irsJovemOpta && r.irsJovemAno) {
+      const percentagem = percentagemIsencaoIrsJovem(r.irsJovemAno, parametros);
+      if (percentagem > 0) {
+        const limite = parametros.irsJovem2025.limiteIAS * parametros.IAS;
+        isencaoIrsJovem = Math.min(tributavel * percentagem, limite);
+        tributavel -= isencaoIrsJovem;
+      }
+    }
+
+    const baseMinima = parametros.deducaoEspecificaCategoriaA.coeficienteIAS * parametros.IAS;
+    const dedContribuicoes = brutoTotal > 0 ? Math.max(dados.contribuicoes, baseMinima) : 0;
+    const limiteQuotizacoes = brutoTotal * parametros.quotizacoesSindicaisCategoriaA.limitePercentualBruto;
+    const dedQuotizacoes = Math.min(dados.quotizacoes, limiteQuotizacoes) * (1 + parametros.quotizacoesSindicaisCategoriaA.majoracao);
+    const deducaoEspecifica = dedContribuicoes + dedQuotizacoes;
+
+    const liquido = Math.max(0, tributavel - deducaoEspecifica);
+
+    return { bruto: brutoTotal, tributavel, exclusaoExResidente, exclusaoDeficiencia, isencaoIrsJovem, deducaoEspecifica, liquido, retencoes: dados.retencoes };
+  }
+
+  // Apura a Categoria A do agregado: para cada titular (A, B, D1) aplica as exclusões por
+  // código e os regimes pessoais (deficiência, IRS Jovem — `regimesEspeciais.A`/`.B`), soma
+  // a dedução específica própria de cada um (art.º 25.º, "por cada titular"), e trata a
+  // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
+  // houver opção pelo englobamento.
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros) {
+    const re = regimesEspeciais || {};
+    const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
+
+    const A = processarCategoriaATitular(porTitular.A, re.A, parametros);
+    const B = processarCategoriaATitular(porTitular.B, re.B, parametros);
+    const D1 = processarCategoriaATitular(porTitular.D1, null, parametros);
+
+    const rendimentoLiquido = A.liquido + B.liquido + D1.liquido;
+    const deducaoEspecifica = A.deducaoEspecifica + B.deducaoEspecifica + D1.deducaoEspecifica;
+    const retencoes = A.retencoes + B.retencoes + D1.retencoes;
+    const coletaEspecialPensaoAlimentos = pensaoAlimentos405 * parametros.taxaEspecialPensoesAlimentos;
+
+    return {
+      porTitular: { A, B, D1 },
+      rendimentoLiquido,
+      deducaoEspecifica,
+      retencoes,
+      pensaoAlimentos405,
+      coletaEspecialPensaoAlimentos
+    };
   }
 
   function aplicarEscaloes(rendimentoColetavel, escaloes) {
@@ -2984,8 +3170,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
-    const dedEspecifica = deducaoEspecificaCategoriaA(somaA.rendimentos, somaA.contribuicoes, parametros);
-    const rendimentoLiquidoA = Math.max(0, somaA.rendimentos - dedEspecifica);
+    const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
     const categoriaB = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, parametros);
@@ -2993,14 +3178,17 @@ if (typeof module !== "undefined" && module.exports) {
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
 
-    // Rendimento Global (englobamento): soma dos rendimentos de cada categoria antes das
-    // deduções específicas — a de categoria B já vem líquida do coeficiente/acréscimo. A
+    // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
+    // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
+    // vitalícias, deficiência, IRS Jovem) e da dedução específica, apuradas por titular
+    // (`processarCategoriaA`); a de categoria B já vem líquida do coeficiente/acréscimo. A
     // Categoria E só entra aqui quando se opta pelo englobamento (senão é tributada à parte,
-    // na coleta especial abaixo). A Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G)
-    // entra sempre por englobamento, já com a exclusão de 50% aplicada.
-    const rendimentoGlobal = somaA.rendimentos + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
+    // na coleta especial abaixo, tal como a pensão de alimentos do código 405 do Anexo A). A
+    // Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G) entra sempre por englobamento,
+    // já com a exclusão de 50% aplicada.
+    const rendimentoGlobal = categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel;
-    const rendimentoLiquido = rendimentoGlobal - dedEspecifica; // = Rendimento Coletável
+    const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
       ? parametros.quocienteConjugal.divisorCasadosConjunta
@@ -3015,11 +3203,13 @@ if (typeof module !== "undefined" && module.exports) {
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
     const deducaoBeneficios = calcularDeducaoBeneficiosDeficiencia(anexoH, parametros);
     const dedColetaTotal = dedColetaDependentes + deducoesArt78.totalDeducao + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
-    // A coleta especial da Categoria E (taxas do art.º 72.º) soma-se depois das deduções à
-    // coleta gerais — tal como as taxas liberatórias/autónomas, não é reduzida por elas.
-    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial;
+    // A coleta especial da Categoria E (taxas do art.º 72.º) e a da pensão de alimentos do
+    // código 405 do Anexo A (art.º 72.º, n.º 9, quando não há opção pelo englobamento)
+    // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
+    // autónomas, não são reduzidas por elas.
+    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos;
 
-    const retencoesFonte = somaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
+    const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
     const retencoesTotais = retencoesFonte + pagamentosPorConta;
     const resultado = retencoesTotais - coletaLiquida; // positivo = reembolso, negativo = a pagar
@@ -3027,8 +3217,9 @@ if (typeof module !== "undefined" && module.exports) {
 
     return {
       rendimentoBrutoA: somaA.rendimentos,
-      deducaoEspecifica: dedEspecifica,
-      rendimentoLiquidoA,
+      deducaoEspecifica: categoriaA.deducaoEspecifica,
+      rendimentoLiquidoA: categoriaA.rendimentoLiquido,
+      categoriaA,
       rendimentoBrutoB: categoriaB.rendimentoBruto,
       rendimentoTributavelBaseB: categoriaB.rendimentoTributavelBase,
       acrescimoAoRendimentoB: categoriaB.acrescimoAoRendimento,
@@ -3060,7 +3251,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   const api = {
     somaRendimentosCategoriaA,
-    deducaoEspecificaCategoriaA,
+    processarCategoriaA,
     calcularRendimentoCategoriaB,
     calcularRendimentoCategoriaE,
     calcularSaldoQuadro4AnexoG,
@@ -6484,6 +6675,30 @@ function notasAdministrativas(agregado, notas) {
   return `<ul class="elementos-considerados">${itens.map(i => `<li>${i}</li>`).join("")}</ul>`;
 }
 
+// Nota explicativa dos regimes especiais da Categoria A que reduzem o rendimento
+// tributável para além da dedução específica (ex-residentes, rendas vitalícias,
+// deficiência do titular, IRS Jovem, pensão de alimentos autónoma) — para que a aritmética
+// "bruto − dedução específica" da tabela principal não pareça não bater certo com o
+// rendimento coletável final. Só aparece quando pelo menos um destes regimes se aplicou.
+function notaExclusoesCategoriaA(categoriaA) {
+  if (!categoriaA) return "";
+  const titulares = [categoriaA.porTitular.A, categoriaA.porTitular.B, categoriaA.porTitular.D1];
+  const soma = campo => titulares.reduce((acc, t) => acc + (t[campo] || 0), 0);
+  const exResidente = soma("exclusaoExResidente");
+  const deficiencia = soma("exclusaoDeficiencia");
+  const irsJovem = soma("isencaoIrsJovem");
+  const pensaoAutonoma = categoriaA.pensaoAlimentos405 || 0;
+
+  const itens = [];
+  if (exResidente > 0.005) itens.push(`exclusão de 50% por ex-residente (art.º 12.º-A): ${formatarMoeda(exResidente)} €`);
+  if (deficiencia > 0.005) itens.push(`exclusão por deficiência do titular (art.º 56.º-A): ${formatarMoeda(deficiencia)} €`);
+  if (irsJovem > 0.005) itens.push(`isenção IRS Jovem (art.º 12.º-B): ${formatarMoeda(irsJovem)} €`);
+  if (pensaoAutonoma > 0.005) itens.push(`${formatarMoeda(pensaoAutonoma)} € de pensão de alimentos, tributados à parte a 20% (não entram neste total)`);
+
+  if (!itens.length) return "";
+  return `<p class="nota">Além da dedução específica, o rendimento da Categoria A já reflete: ${itens.join("; ")}.</p>`;
+}
+
 function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const nomeAno = agregado.ano;
   const sinalResultado = resultado.tipoResultado === "reembolso" ? "Reembolso estimado" : "Valor estimado a pagar";
@@ -6510,6 +6725,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const totalRealizacaoG04 = (n.anexoG04 || []).reduce((acc, l) => acc + (Number(l.valorRealizacao) || 0), 0);
   const totalRealizacaoG07 = (n.anexoG07 || []).reduce((acc, l) => acc + (Number(l.valorRealizacao) || 0), 0);
 
+  const notaExclusoesA = notaExclusoesCategoriaA(resultado.categoriaA);
   const fraseA = fraseOrigem(resultado.rendimentoBrutoA, notasA,
     { descricao: "de rendimentos do trabalho dependente e de pensões (Categoria A)", preposicaoSingular: "pagos pela entidade" });
   const fraseB = fraseOrigem(resultado.rendimentoBrutoB, notasB,
@@ -6573,6 +6789,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGQuadro07 ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 7)", categoriaGQuadro07.rendimentoTributavel) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
+  ${notaExclusoesA}
   ${fraseA}
   ${fraseB}
   ${temAcrescimo ? `<p class="nota">O acréscimo à Categoria B reflete a regra do regime simplificado: as despesas
@@ -6615,6 +6832,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${resultado.deducoesArt78.porCategoria.filter(c => c.despesa > 0)
       .map(c => linha(`Dedução à coleta — ${c.label}`, -c.deducao)).join("")}
     ${temCategoriaE && !categoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E)", categoriaE.coletaEspecial) : ""}
+    ${resultado.categoriaA && resultado.categoriaA.coletaEspecialPensaoAlimentos > 0.005
+      ? linha("Coleta especial — pensão de alimentos a 20% (Categoria A)", resultado.categoriaA.coletaEspecialPensaoAlimentos)
+      : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
 
@@ -7024,6 +7244,7 @@ if (typeof module !== "undefined" && module.exports) {
         { classe: "a-rendimento", numero: true },
         { classe: "a-retencao", numero: true },
         { classe: "a-contribuicao", numero: true },
+        { classe: "a-quotizacoes", numero: true },
         { classe: "a-nota" }
       ]
     },
@@ -8160,6 +8381,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   document.getElementById("tributacaoConjunta").addEventListener("change", (e) => {
     document.getElementById("campoNifB").style.display = e.target.checked ? "flex" : "none";
+    document.getElementById("aRegimesLinhaB").style.display = e.target.checked ? "flex" : "none";
   });
 
   window.adicionarDependente = function () {
@@ -8190,6 +8412,7 @@ if (typeof module !== "undefined" && module.exports) {
       <td><input class="a-rendimento" type="number" step="0.01"></td>
       <td><input class="a-retencao" type="number" step="0.01"></td>
       <td><input class="a-contribuicao" type="number" step="0.01"></td>
+      <td><input class="a-quotizacoes" type="number" step="0.01"></td>
       <td><input class="a-nota" size="14" placeholder="ex: EDP"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -10872,9 +11095,35 @@ if (typeof module !== "undefined" && module.exports) {
       rendimentos: Number(tr.querySelector(".a-rendimento").value) || 0,
       retencoes: Number(tr.querySelector(".a-retencao").value) || 0,
       contribuicoes: Number(tr.querySelector(".a-contribuicao").value) || 0,
+      quotizacoes: Number(tr.querySelector(".a-quotizacoes").value) || 0,
       nota: tr.querySelector(".a-nota").value.trim() || undefined
     }));
-    return { linhas, ...dadosPreservados.extrasAnexoA };
+
+    // Regimes especiais do titular (deficiência, IRS Jovem, opção de englobamento das
+    // pensões de alimentos) — só para o cálculo da estimativa, exceto a opção pelo IRS
+    // Jovem em si (sem o ano), que já tem campo oficial confirmado no XML (Quadro 4G,
+    // AnexoAq04FT02). A deficiência do titular e o ano do regime do IRS Jovem não têm
+    // campo confirmado, por isso ficam de fora do XML.
+    const optaEnglobPensoesValor = document.getElementById("aRegimesOptaEnglobamentoPensoes").value;
+    const regimesEspeciais = {
+      A: {
+        deficiencia: document.getElementById("aRegimesDeficienciaA").checked,
+        irsJovemOpta: document.getElementById("aRegimesIrsJovemOptaA").checked,
+        irsJovemAno: document.getElementById("aRegimesIrsJovemAnoA").value || undefined
+      },
+      B: {
+        deficiencia: document.getElementById("aRegimesDeficienciaB").checked,
+        irsJovemOpta: document.getElementById("aRegimesIrsJovemOptaB").checked,
+        irsJovemAno: document.getElementById("aRegimesIrsJovemAnoB").value || undefined
+      },
+      optaEnglobamentoPensoesAlimentos: optaEnglobPensoesValor === "" ? undefined : optaEnglobPensoesValor === "S"
+    };
+
+    const irsJovem = ["A", "B"]
+      .filter(t => regimesEspeciais[t].irsJovemOpta)
+      .map(t => ({ Titular: t, OpcaoIrsJovem: "S" }));
+
+    return { linhas, regimesEspeciais, ...dadosPreservados.extrasAnexoA, ...(irsJovem.length ? { irsJovem } : {}) };
   }
 
   window.calcular = function () {
@@ -11042,6 +11291,7 @@ if (typeof module !== "undefined" && module.exports) {
       document.getElementById("iban").value = dados.agregado.iban || "";
       document.getElementById("tributacaoConjunta").checked = dados.agregado.tributacaoConjunta;
       document.getElementById("campoNifB").style.display = dados.agregado.tributacaoConjunta ? "flex" : "none";
+      document.getElementById("aRegimesLinhaB").style.display = dados.agregado.tributacaoConjunta ? "flex" : "none";
       document.getElementById("nifB").value = dados.agregado.nifB || "";
       document.getElementById("residenciaFiscal").value = dados.agregado.residenciaFiscal || "";
       document.getElementById("naturezaDeclaracao").value = dados.agregado.naturezaDeclaracao || "";
@@ -11071,6 +11321,17 @@ if (typeof module !== "undefined" && module.exports) {
         tr.querySelector(".a-rendimento").value = l.rendimentos || "";
         tr.querySelector(".a-retencao").value = l.retencoes || "";
         tr.querySelector(".a-contribuicao").value = l.contribuicoes || "";
+        tr.querySelector(".a-quotizacoes").value = l.quotizacoes || "";
+      });
+
+      // IRS Jovem (Quadro 4G, AnexoAq04FT02) — campo oficial, restaura o checkbox por
+      // titular; a deficiência do titular e o ano do regime (auxiliares, sem campo no
+      // XML) nunca vêm de uma declaração importada, ficam como estavam.
+      document.getElementById("aRegimesIrsJovemOptaA").checked = false;
+      document.getElementById("aRegimesIrsJovemOptaB").checked = false;
+      ((dados.extrasAnexoA && dados.extrasAnexoA.irsJovem) || []).forEach(l => {
+        if (l.Titular === "A") document.getElementById("aRegimesIrsJovemOptaA").checked = l.OpcaoIrsJovem === "S";
+        if (l.Titular === "B") document.getElementById("aRegimesIrsJovemOptaB").checked = l.OpcaoIrsJovem === "S";
       });
 
       document.getElementById("anexoBRegimeSimplificado").checked = false;

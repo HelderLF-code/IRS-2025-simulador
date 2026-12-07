@@ -177,6 +177,30 @@ function notasAdministrativas(agregado, notas) {
   return `<ul class="elementos-considerados">${itens.map(i => `<li>${i}</li>`).join("")}</ul>`;
 }
 
+// Nota explicativa dos regimes especiais da Categoria A que reduzem o rendimento
+// tributável para além da dedução específica (ex-residentes, rendas vitalícias,
+// deficiência do titular, IRS Jovem, pensão de alimentos autónoma) — para que a aritmética
+// "bruto − dedução específica" da tabela principal não pareça não bater certo com o
+// rendimento coletável final. Só aparece quando pelo menos um destes regimes se aplicou.
+function notaExclusoesCategoriaA(categoriaA) {
+  if (!categoriaA) return "";
+  const titulares = [categoriaA.porTitular.A, categoriaA.porTitular.B, categoriaA.porTitular.D1];
+  const soma = campo => titulares.reduce((acc, t) => acc + (t[campo] || 0), 0);
+  const exResidente = soma("exclusaoExResidente");
+  const deficiencia = soma("exclusaoDeficiencia");
+  const irsJovem = soma("isencaoIrsJovem");
+  const pensaoAutonoma = categoriaA.pensaoAlimentos405 || 0;
+
+  const itens = [];
+  if (exResidente > 0.005) itens.push(`exclusão de 50% por ex-residente (art.º 12.º-A): ${formatarMoeda(exResidente)} €`);
+  if (deficiencia > 0.005) itens.push(`exclusão por deficiência do titular (art.º 56.º-A): ${formatarMoeda(deficiencia)} €`);
+  if (irsJovem > 0.005) itens.push(`isenção IRS Jovem (art.º 12.º-B): ${formatarMoeda(irsJovem)} €`);
+  if (pensaoAutonoma > 0.005) itens.push(`${formatarMoeda(pensaoAutonoma)} € de pensão de alimentos, tributados à parte a 20% (não entram neste total)`);
+
+  if (!itens.length) return "";
+  return `<p class="nota">Além da dedução específica, o rendimento da Categoria A já reflete: ${itens.join("; ")}.</p>`;
+}
+
 function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const nomeAno = agregado.ano;
   const sinalResultado = resultado.tipoResultado === "reembolso" ? "Reembolso estimado" : "Valor estimado a pagar";
@@ -203,6 +227,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const totalRealizacaoG04 = (n.anexoG04 || []).reduce((acc, l) => acc + (Number(l.valorRealizacao) || 0), 0);
   const totalRealizacaoG07 = (n.anexoG07 || []).reduce((acc, l) => acc + (Number(l.valorRealizacao) || 0), 0);
 
+  const notaExclusoesA = notaExclusoesCategoriaA(resultado.categoriaA);
   const fraseA = fraseOrigem(resultado.rendimentoBrutoA, notasA,
     { descricao: "de rendimentos do trabalho dependente e de pensões (Categoria A)", preposicaoSingular: "pagos pela entidade" });
   const fraseB = fraseOrigem(resultado.rendimentoBrutoB, notasB,
@@ -266,6 +291,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGQuadro07 ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 7)", categoriaGQuadro07.rendimentoTributavel) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
+  ${notaExclusoesA}
   ${fraseA}
   ${fraseB}
   ${temAcrescimo ? `<p class="nota">O acréscimo à Categoria B reflete a regra do regime simplificado: as despesas
@@ -308,6 +334,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${resultado.deducoesArt78.porCategoria.filter(c => c.despesa > 0)
       .map(c => linha(`Dedução à coleta — ${c.label}`, -c.deducao)).join("")}
     ${temCategoriaE && !categoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E)", categoriaE.coletaEspecial) : ""}
+    ${resultado.categoriaA && resultado.categoriaA.coletaEspecialPensaoAlimentos > 0.005
+      ? linha("Coleta especial — pensão de alimentos a 20% (Categoria A)", resultado.categoriaA.coletaEspecialPensaoAlimentos)
+      : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
 

@@ -466,7 +466,7 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   <option value="419">419 — Rendimentos em criptoativos (2024+)</option>
 </datalist>
 <div class="tabela-scroll"><table id="tabelaAnexoA">
-  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Retenção (€)</th><th>Contribuições (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
+  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Retenção (€)</th><th>Contribuições (€)</th><th>Quotizações sindicais (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -474,6 +474,43 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   <span class="ferramentas-excel"><button type="button" onclick="descarregarModeloXLSX('tabelaAnexoA')">Descarregar modelo (Excel)</button>
   <button type="button" onclick="iniciarImportacaoXLSX('tabelaAnexoA')">Importar Excel preenchido</button></span>
 </div>
+
+<details class="quadro"><summary>Regimes especiais do titular (ferramenta de apoio ao cálculo)</summary>
+<p class="aviso-topo">
+  Só para o cálculo da estimativa — a deficiência do próprio titular e o ano do regime do
+  IRS Jovem ainda não têm campo oficial confirmado no XML do Modelo 3 (o nome exato do
+  campo não foi validado contra um exemplo real), por isso <strong>não são exportados</strong>
+  na declaração; a opção pelo regime do IRS Jovem (sem o ano) é exportada no campo oficial
+  do Quadro 4G do Anexo A (<code>AnexoAq04FT02</code>).
+</p>
+<div class="row">
+  <div><label>Opta pelo englobamento das pensões de alimentos recebidas? <small class="hint">(código 405 — sem isso, tributação autónoma a 20%, art.º 72.º)</small></label>
+    <select id="aRegimesOptaEnglobamentoPensoes"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+</div>
+<div class="row">
+  <div><label>Sujeito passivo A tem deficiência? <small class="hint">(art.º 56.º-A — só 85% do rendimento conta)</small></label>
+    <input type="checkbox" id="aRegimesDeficienciaA">
+  </div>
+  <div><label>Sujeito passivo A — opta pelo IRS Jovem? <small class="hint">(art.º 12.º-B, até 35 anos)</small></label>
+    <input type="checkbox" id="aRegimesIrsJovemOptaA">
+  </div>
+  <div><label>Sujeito passivo A — ano do regime IRS Jovem <small class="hint">(1 a 10 — só para o cálculo)</small></label>
+    <input type="number" id="aRegimesIrsJovemAnoA" min="1" max="10" size="4">
+  </div>
+</div>
+<div class="row" id="aRegimesLinhaB" style="display:none">
+  <div><label>Sujeito passivo B tem deficiência? <small class="hint">(art.º 56.º-A — só 85% do rendimento conta)</small></label>
+    <input type="checkbox" id="aRegimesDeficienciaB">
+  </div>
+  <div><label>Sujeito passivo B — opta pelo IRS Jovem? <small class="hint">(art.º 12.º-B, até 35 anos)</small></label>
+    <input type="checkbox" id="aRegimesIrsJovemOptaB">
+  </div>
+  <div><label>Sujeito passivo B — ano do regime IRS Jovem <small class="hint">(1 a 10 — só para o cálculo)</small></label>
+    <input type="number" id="aRegimesIrsJovemAnoB" min="1" max="10" size="4">
+  </div>
+</div>
+</details>
 </div>
 
 <div class="painel" id="painel-anexoB">
@@ -2767,6 +2804,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
         { classe: "a-rendimento", numero: true },
         { classe: "a-retencao", numero: true },
         { classe: "a-contribuicao", numero: true },
+        { classe: "a-quotizacoes", numero: true },
         { classe: "a-nota" }
       ]
     },
@@ -3903,6 +3941,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
 
   document.getElementById("tributacaoConjunta").addEventListener("change", (e) => {
     document.getElementById("campoNifB").style.display = e.target.checked ? "flex" : "none";
+    document.getElementById("aRegimesLinhaB").style.display = e.target.checked ? "flex" : "none";
   });
 
   window.adicionarDependente = function () {
@@ -3933,6 +3972,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       <td><input class="a-rendimento" type="number" step="0.01"></td>
       <td><input class="a-retencao" type="number" step="0.01"></td>
       <td><input class="a-contribuicao" type="number" step="0.01"></td>
+      <td><input class="a-quotizacoes" type="number" step="0.01"></td>
       <td><input class="a-nota" size="14" placeholder="ex: EDP"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -6615,9 +6655,35 @@ indicares, assume-se o escalão mais baixo.</small></p>
       rendimentos: Number(tr.querySelector(".a-rendimento").value) || 0,
       retencoes: Number(tr.querySelector(".a-retencao").value) || 0,
       contribuicoes: Number(tr.querySelector(".a-contribuicao").value) || 0,
+      quotizacoes: Number(tr.querySelector(".a-quotizacoes").value) || 0,
       nota: tr.querySelector(".a-nota").value.trim() || undefined
     }));
-    return { linhas, ...dadosPreservados.extrasAnexoA };
+
+    // Regimes especiais do titular (deficiência, IRS Jovem, opção de englobamento das
+    // pensões de alimentos) — só para o cálculo da estimativa, exceto a opção pelo IRS
+    // Jovem em si (sem o ano), que já tem campo oficial confirmado no XML (Quadro 4G,
+    // AnexoAq04FT02). A deficiência do titular e o ano do regime do IRS Jovem não têm
+    // campo confirmado, por isso ficam de fora do XML.
+    const optaEnglobPensoesValor = document.getElementById("aRegimesOptaEnglobamentoPensoes").value;
+    const regimesEspeciais = {
+      A: {
+        deficiencia: document.getElementById("aRegimesDeficienciaA").checked,
+        irsJovemOpta: document.getElementById("aRegimesIrsJovemOptaA").checked,
+        irsJovemAno: document.getElementById("aRegimesIrsJovemAnoA").value || undefined
+      },
+      B: {
+        deficiencia: document.getElementById("aRegimesDeficienciaB").checked,
+        irsJovemOpta: document.getElementById("aRegimesIrsJovemOptaB").checked,
+        irsJovemAno: document.getElementById("aRegimesIrsJovemAnoB").value || undefined
+      },
+      optaEnglobamentoPensoesAlimentos: optaEnglobPensoesValor === "" ? undefined : optaEnglobPensoesValor === "S"
+    };
+
+    const irsJovem = ["A", "B"]
+      .filter(t => regimesEspeciais[t].irsJovemOpta)
+      .map(t => ({ Titular: t, OpcaoIrsJovem: "S" }));
+
+    return { linhas, regimesEspeciais, ...dadosPreservados.extrasAnexoA, ...(irsJovem.length ? { irsJovem } : {}) };
   }
 
   window.calcular = function () {
@@ -6785,6 +6851,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       document.getElementById("iban").value = dados.agregado.iban || "";
       document.getElementById("tributacaoConjunta").checked = dados.agregado.tributacaoConjunta;
       document.getElementById("campoNifB").style.display = dados.agregado.tributacaoConjunta ? "flex" : "none";
+      document.getElementById("aRegimesLinhaB").style.display = dados.agregado.tributacaoConjunta ? "flex" : "none";
       document.getElementById("nifB").value = dados.agregado.nifB || "";
       document.getElementById("residenciaFiscal").value = dados.agregado.residenciaFiscal || "";
       document.getElementById("naturezaDeclaracao").value = dados.agregado.naturezaDeclaracao || "";
@@ -6814,6 +6881,17 @@ indicares, assume-se o escalão mais baixo.</small></p>
         tr.querySelector(".a-rendimento").value = l.rendimentos || "";
         tr.querySelector(".a-retencao").value = l.retencoes || "";
         tr.querySelector(".a-contribuicao").value = l.contribuicoes || "";
+        tr.querySelector(".a-quotizacoes").value = l.quotizacoes || "";
+      });
+
+      // IRS Jovem (Quadro 4G, AnexoAq04FT02) — campo oficial, restaura o checkbox por
+      // titular; a deficiência do titular e o ano do regime (auxiliares, sem campo no
+      // XML) nunca vêm de uma declaração importada, ficam como estavam.
+      document.getElementById("aRegimesIrsJovemOptaA").checked = false;
+      document.getElementById("aRegimesIrsJovemOptaB").checked = false;
+      ((dados.extrasAnexoA && dados.extrasAnexoA.irsJovem) || []).forEach(l => {
+        if (l.Titular === "A") document.getElementById("aRegimesIrsJovemOptaA").checked = l.OpcaoIrsJovem === "S";
+        if (l.Titular === "B") document.getElementById("aRegimesIrsJovemOptaB").checked = l.OpcaoIrsJovem === "S";
       });
 
       document.getElementById("anexoBRegimeSimplificado").checked = false;

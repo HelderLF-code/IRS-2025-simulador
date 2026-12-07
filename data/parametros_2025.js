@@ -25,10 +25,48 @@ const PARAMETROS_2025 = {
     { ate: 83696, taxa: 0.45  },
     { ate: null,  taxa: 0.48  }
   ],
+  // Art.º 25.º, n.º 1, al. a) e n.º 2, do CIRS: 8,54×IAS (= 4462,15€ em 2025), ou as
+  // contribuições obrigatórias para segurança social/subsistemas de saúde se excederem
+  // esse valor — por cada titular que tenha rendimentos de Categoria A.
   deducaoEspecificaCategoriaA: {
-    minimo: 4462.15,
-    descricao: "Maior valor entre este mínimo e as contribuições obrigatórias efetivamente descontadas (SS/CGA/ADSE)."
+    coeficienteIAS: 8.54,
+    descricao: "Maior valor entre 8,54×IAS e as contribuições obrigatórias efetivamente descontadas (SS/CGA/ADSE), por titular."
   },
+  // Art.º 25.º, n.º 1, al. c): quotizações sindicais dedutíveis, majoradas em 100%, até
+  // 1% do rendimento bruto de Categoria A desse sujeito passivo (ou seja, até 2% do bruto
+  // depois de majoradas).
+  quotizacoesSindicaisCategoriaA: {
+    limitePercentualBruto: 0.01,
+    majoracao: 1.00
+  },
+  // Art.º 56.º-A do CIRS: só 85% do rendimento bruto de Categoria A (e B) de um sujeito
+  // passivo com deficiência conta para efeitos de IRS, com um limite de exclusão de
+  // €2.500 por categoria.
+  art56ADeficiencia: {
+    percentagemConsiderada: 0.85,
+    exclusaoMaxima: 2500
+  },
+  // Art.º 12.º-A do CIRS (ex-residentes): exclusão de 50% dos rendimentos de trabalho
+  // dependente/empresariais, até ao limite superior do 1.º escalão da taxa adicional de
+  // solidariedade (art.º 68.º-A, n.º 1 — tabela que começa em €80.000, não a tabela geral
+  // de taxas do art.º 68.º) — esse 1.º escalão vai de €80.000 a €250.000, logo o limite é
+  // €250.000. Não modela o prazo de 5 anos em si (assume-se que só se preenchem os
+  // códigos 410/411 nos anos em que o regime se aplica).
+  exResidentesCategoriaA: {
+    percentagemExcluida: 0.50,
+    limiteExclusao: 250000
+  },
+  // Art.º 12.º-B do CIRS (IRS Jovem), redação em vigor desde 2025-01-01: isenção parcial
+  // dos rendimentos de Categoria A/B nos primeiros 10 anos de obtenção de rendimentos,
+  // com o limite de 55×IAS. Só a fórmula atual — não cobre os sub-regimes de quem entrou
+  // no regime em 2020-2024 (fórmulas antigas, diferentes).
+  irsJovem2025: {
+    limiteIAS: 55,
+    percentagemPorAno: { 1: 1.00, 2: 0.75, 3: 0.75, 4: 0.75, 5: 0.50, 6: 0.50, 7: 0.50, 8: 0.25, 9: 0.25, 10: 0.25 }
+  },
+  // Pensões de alimentos recebidas (Anexo A, código 405): tributação autónoma a 20%
+  // (art.º 72.º, n.º 9, CIRS), salvo opção pelo englobamento (n.º 13 do mesmo artigo).
+  taxaEspecialPensoesAlimentos: 0.20,
   deducoesColeta: {
     porDependente1: 600,
     porDependenteAdicional: 750,

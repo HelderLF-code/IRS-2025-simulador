@@ -7,8 +7,12 @@
 
 (function (root) {
 
+  // Soma simples e "em bruto" de todas as linhas do Anexo A, tal como preenchidas — sem
+  // nenhuma das exclusões por código abaixo. Serve só para apresentação (ex: carta ao
+  // cliente, "rendimento bruto" por categoria); o valor realmente tributável é apurado
+  // por `processarCategoriaA`.
   function somaRendimentosCategoriaA(linhasAnexoA) {
-    return linhasAnexoA.reduce((acc, linha) => {
+    return (linhasAnexoA || []).reduce((acc, linha) => {
       acc.rendimentos += Number(linha.rendimentos) || 0;
       acc.retencoes += Number(linha.retencoes) || 0;
       acc.contribuicoes += Number(linha.contribuicoes) || 0;
@@ -16,13 +20,120 @@
     }, { rendimentos: 0, retencoes: 0, contribuicoes: 0 });
   }
 
-  // A dedução específica só se aplica quando há de facto rendimento de categoria A/H
-  // (sem isso, não faz sentido aplicar o mínimo — reflete o "Rendimento Global: 0,00"
-  // e "Deduções Específicas: 0,00" que aparece na Demonstração de Liquidação da AT
-  // quando não há rendimentos dessa categoria).
-  function deducaoEspecificaCategoriaA(rendimentoBrutoA, contribuicoesObrigatorias, parametros) {
-    if (!rendimentoBrutoA) return 0;
-    return Math.max(contribuicoesObrigatorias, parametros.deducaoEspecificaCategoriaA.minimo);
+  // Agrupa as linhas do Anexo A por titular (A/B — dependentes com rendimentos próprios,
+  // titular "D1", ficam num grupo à parte) e separa, código a código, o que tem um
+  // tratamento fiscal diferente do rendimento de trabalho/pensão normal:
+  //  - 405 (pensões de alimentos): tributação autónoma a 20% (art.º 72.º, n.º 9), fora do
+  //    englobamento — salvo opção pelo englobamento (n.º 13 do mesmo artigo), em que entra
+  //    como rendimento normal;
+  //  - 406 (rendas temporárias/vitalícias): só 35% é tributável quando não há discriminação
+  //    da parte de capital (art.º 54.º, n.º 2 — a exclusão de 65% mais simples e comum);
+  //  - 410/411 (ex-residentes): exclusão de 50%, art.º 12.º-A, com o limite do 1.º escalão
+  //    da taxa adicional de solidariedade (art.º 68.º-A, n.º 1 — não o 1.º escalão geral).
+  // Retenções/contribuições/quotizações somam-se sempre, independentemente do código.
+  function agruparLinhasCategoriaAPorTitular(linhasAnexoA, optaEnglobamentoPensoesAlimentos) {
+    const vazio = () => ({ normal: 0, renda406: 0, exResidente410411: 0, retencoes: 0, contribuicoes: 0, quotizacoes: 0 });
+    const porTitular = { A: vazio(), B: vazio(), D1: vazio() };
+    let pensaoAlimentos405 = 0;
+
+    (linhasAnexoA || []).forEach(linha => {
+      const titular = porTitular[linha.titular] ? linha.titular : "D1";
+      const bucket = porTitular[titular];
+      const codigo = Number(linha.codRendimento);
+      const bruto = Number(linha.rendimentos) || 0;
+
+      if (codigo === 405 && !optaEnglobamentoPensoesAlimentos) {
+        pensaoAlimentos405 += bruto;
+      } else if (codigo === 410 || codigo === 411) {
+        bucket.exResidente410411 += bruto;
+      } else if (codigo === 406) {
+        bucket.renda406 += bruto;
+      } else {
+        bucket.normal += bruto;
+      }
+
+      bucket.retencoes += Number(linha.retencoes) || 0;
+      bucket.contribuicoes += Number(linha.contribuicoes) || 0;
+      bucket.quotizacoes += Number(linha.quotizacoes) || 0;
+    });
+
+    return { porTitular, pensaoAlimentos405 };
+  }
+
+  function percentagemIsencaoIrsJovem(anoRegime, parametros) {
+    return parametros.irsJovem2025.percentagemPorAno[Number(anoRegime)] || 0;
+  }
+
+  // Apura o rendimento tributável e a dedução específica de um titular (A, B, ou os
+  // dependentes com rendimentos próprios — "D1", que não têm direito a deficiência/IRS
+  // Jovem, regimes pessoais do sujeito passivo). `regime` traz as opções desse titular:
+  // { deficiencia, irsJovemOpta, irsJovemAno }.
+  function processarCategoriaATitular(dados, regime, parametros) {
+    const r = regime || {};
+
+    const exclusaoExResidente = Math.min(
+      dados.exResidente410411 * parametros.exResidentesCategoriaA.percentagemExcluida,
+      parametros.exResidentesCategoriaA.limiteExclusao
+    );
+    const brutoTotal = dados.normal + dados.renda406 + dados.exResidente410411;
+    let tributavel = dados.normal + dados.renda406 * 0.35 + (dados.exResidente410411 - exclusaoExResidente);
+
+    let exclusaoDeficiencia = 0;
+    if (r.deficiencia) {
+      exclusaoDeficiencia = Math.min(
+        tributavel * (1 - parametros.art56ADeficiencia.percentagemConsiderada),
+        parametros.art56ADeficiencia.exclusaoMaxima
+      );
+      tributavel -= exclusaoDeficiencia;
+    }
+
+    let isencaoIrsJovem = 0;
+    if (r.irsJovemOpta && r.irsJovemAno) {
+      const percentagem = percentagemIsencaoIrsJovem(r.irsJovemAno, parametros);
+      if (percentagem > 0) {
+        const limite = parametros.irsJovem2025.limiteIAS * parametros.IAS;
+        isencaoIrsJovem = Math.min(tributavel * percentagem, limite);
+        tributavel -= isencaoIrsJovem;
+      }
+    }
+
+    const baseMinima = parametros.deducaoEspecificaCategoriaA.coeficienteIAS * parametros.IAS;
+    const dedContribuicoes = brutoTotal > 0 ? Math.max(dados.contribuicoes, baseMinima) : 0;
+    const limiteQuotizacoes = brutoTotal * parametros.quotizacoesSindicaisCategoriaA.limitePercentualBruto;
+    const dedQuotizacoes = Math.min(dados.quotizacoes, limiteQuotizacoes) * (1 + parametros.quotizacoesSindicaisCategoriaA.majoracao);
+    const deducaoEspecifica = dedContribuicoes + dedQuotizacoes;
+
+    const liquido = Math.max(0, tributavel - deducaoEspecifica);
+
+    return { bruto: brutoTotal, tributavel, exclusaoExResidente, exclusaoDeficiencia, isencaoIrsJovem, deducaoEspecifica, liquido, retencoes: dados.retencoes };
+  }
+
+  // Apura a Categoria A do agregado: para cada titular (A, B, D1) aplica as exclusões por
+  // código e os regimes pessoais (deficiência, IRS Jovem — `regimesEspeciais.A`/`.B`), soma
+  // a dedução específica própria de cada um (art.º 25.º, "por cada titular"), e trata a
+  // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
+  // houver opção pelo englobamento.
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros) {
+    const re = regimesEspeciais || {};
+    const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
+
+    const A = processarCategoriaATitular(porTitular.A, re.A, parametros);
+    const B = processarCategoriaATitular(porTitular.B, re.B, parametros);
+    const D1 = processarCategoriaATitular(porTitular.D1, null, parametros);
+
+    const rendimentoLiquido = A.liquido + B.liquido + D1.liquido;
+    const deducaoEspecifica = A.deducaoEspecifica + B.deducaoEspecifica + D1.deducaoEspecifica;
+    const retencoes = A.retencoes + B.retencoes + D1.retencoes;
+    const coletaEspecialPensaoAlimentos = pensaoAlimentos405 * parametros.taxaEspecialPensoesAlimentos;
+
+    return {
+      porTitular: { A, B, D1 },
+      rendimentoLiquido,
+      deducaoEspecifica,
+      retencoes,
+      pensaoAlimentos405,
+      coletaEspecialPensaoAlimentos
+    };
   }
 
   function aplicarEscaloes(rendimentoColetavel, escaloes) {
@@ -371,8 +482,7 @@
 
   function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
-    const dedEspecifica = deducaoEspecificaCategoriaA(somaA.rendimentos, somaA.contribuicoes, parametros);
-    const rendimentoLiquidoA = Math.max(0, somaA.rendimentos - dedEspecifica);
+    const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
     const categoriaB = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, parametros);
@@ -380,14 +490,17 @@
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
 
-    // Rendimento Global (englobamento): soma dos rendimentos de cada categoria antes das
-    // deduções específicas — a de categoria B já vem líquida do coeficiente/acréscimo. A
+    // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
+    // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
+    // vitalícias, deficiência, IRS Jovem) e da dedução específica, apuradas por titular
+    // (`processarCategoriaA`); a de categoria B já vem líquida do coeficiente/acréscimo. A
     // Categoria E só entra aqui quando se opta pelo englobamento (senão é tributada à parte,
-    // na coleta especial abaixo). A Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G)
-    // entra sempre por englobamento, já com a exclusão de 50% aplicada.
-    const rendimentoGlobal = somaA.rendimentos + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
+    // na coleta especial abaixo, tal como a pensão de alimentos do código 405 do Anexo A). A
+    // Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G) entra sempre por englobamento,
+    // já com a exclusão de 50% aplicada.
+    const rendimentoGlobal = categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel;
-    const rendimentoLiquido = rendimentoGlobal - dedEspecifica; // = Rendimento Coletável
+    const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
       ? parametros.quocienteConjugal.divisorCasadosConjunta
@@ -402,11 +515,13 @@
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
     const deducaoBeneficios = calcularDeducaoBeneficiosDeficiencia(anexoH, parametros);
     const dedColetaTotal = dedColetaDependentes + deducoesArt78.totalDeducao + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
-    // A coleta especial da Categoria E (taxas do art.º 72.º) soma-se depois das deduções à
-    // coleta gerais — tal como as taxas liberatórias/autónomas, não é reduzida por elas.
-    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial;
+    // A coleta especial da Categoria E (taxas do art.º 72.º) e a da pensão de alimentos do
+    // código 405 do Anexo A (art.º 72.º, n.º 9, quando não há opção pelo englobamento)
+    // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
+    // autónomas, não são reduzidas por elas.
+    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos;
 
-    const retencoesFonte = somaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
+    const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
     const retencoesTotais = retencoesFonte + pagamentosPorConta;
     const resultado = retencoesTotais - coletaLiquida; // positivo = reembolso, negativo = a pagar
@@ -414,8 +529,9 @@
 
     return {
       rendimentoBrutoA: somaA.rendimentos,
-      deducaoEspecifica: dedEspecifica,
-      rendimentoLiquidoA,
+      deducaoEspecifica: categoriaA.deducaoEspecifica,
+      rendimentoLiquidoA: categoriaA.rendimentoLiquido,
+      categoriaA,
       rendimentoBrutoB: categoriaB.rendimentoBruto,
       rendimentoTributavelBaseB: categoriaB.rendimentoTributavelBase,
       acrescimoAoRendimentoB: categoriaB.acrescimoAoRendimento,
@@ -447,7 +563,7 @@
 
   const api = {
     somaRendimentosCategoriaA,
-    deducaoEspecificaCategoriaA,
+    processarCategoriaA,
     calcularRendimentoCategoriaB,
     calcularRendimentoCategoriaE,
     calcularSaldoQuadro4AnexoG,

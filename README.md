@@ -232,7 +232,29 @@ regenerar o `simulador-irs.html`.
   mesma família seguem o mesmo padrão por simetria direta, mas não foram vistos preenchidos
   no exemplo. Nomes de campo confirmados contra um exemplo real. O cálculo da estimativa
   ainda não tem em conta nenhum dos regimes deste anexo.
-- Cálculo: Categoria A/H (dedução específica só quando há rendimento dessa categoria) +
+- Cálculo: Categoria A/H (dedução específica — maior valor entre 8,54×IAS, art.º 25.º,
+  n.º 1, al. a) e n.º 2, do CIRS, e as contribuições obrigatórias efetivamente descontadas
+  — aplicada **por titular** (sujeito passivo A, B e cada dependente com rendimento próprio
+  de Categoria A), não uma vez só por agregado — mais quotizações sindicais (art.º 25.º,
+  n.º 1, al. c): majoradas em 100%, até 1% do bruto desse titular, ou seja até 2% do bruto
+  depois de majoradas). Regimes especiais do Anexo A, também calculados por titular (secção
+  "Regimes especiais do titular", dentro do separador Anexo A): exclusão de 50% para
+  ex-residentes nos códigos 410/411 (art.º 12.º-A, até ao limite superior do 1.º escalão da
+  taxa adicional de solidariedade do art.º 68.º-A — não a tabela geral de escalões — ou
+  seja €250.000); isenção parcial do IRS Jovem (art.º 12.º-B, na redação em vigor desde
+  2025-01-01: 100% no 1.º ano, 75% do 2.º ao 4.º, 50% do 5.º ao 7.º, 25% do 8.º ao 10.º,
+  limite de 55×IAS por ano — só esta versão, não as fórmulas anteriores de quem entrou no
+  regime em 2020-2024); redução de base por deficiência do titular (art.º 56.º-A: só 85% do
+  rendimento bruto conta, exclusão máxima de €2.500); exclusão de 65% nas rendas vitalícias/
+  temporárias, código 406 (art.º 54.º, n.º 2, quando a parte de capital não vem
+  discriminada); e pensões de alimentos recebidas, código 405, tributadas à parte a 20%
+  (art.º 72.º, n.º 9) salvo opção pelo englobamento (n.º 13 do mesmo artigo) — quando não
+  englobadas, saem do rendimento global e entram como coleta especial. A deficiência do
+  titular e o ano do regime do IRS Jovem são campos só de apoio ao cálculo (ainda sem nome
+  de campo XML confirmado) e por isso não são exportados; a opção pelo IRS Jovem em si (sem
+  o ano) já é exportada no campo oficial do Quadro 4G do Anexo A (`AnexoAq04FT02`). O campo
+  "Quotizações sindicais" da tabela do Anexo A já existia no esquema XML oficial
+  (`AnexoAq04AT01SomaC05`) mas não estava ligado a nenhum campo da interface; passou a estar.
   Categoria B em regime simplificado (coeficientes do art.º 31.º do CIRS, e o "acréscimo
   ao rendimento" quando as despesas comprovadas não atingem 15% dos rendimentos sujeitos
   a coeficiente reduzido — validado contra uma Demonstração de Liquidação real da AT),
