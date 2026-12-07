@@ -266,6 +266,18 @@ regenerar o `simulador-irs.html`.
   navegação, para não ficar uma página só a crescer à medida que se adicionam anexos.
   Os botões "Calcular estimativa" / "Exportar XML" / "Gerar carta" ficam sempre visíveis,
   fora dos separadores.
+- **Quadros retráteis**: dentro de cada separador, cada Quadro (ex: "Alienação onerosa de
+  imóveis (Quadro 4)") é um cartão que se fecha/abre ao clicar no título — fechado por
+  defeito, exceto o primeiro de cada anexo. Anexos grandes como o G (19 quadros) ou o J
+  (11 quadros) deixam de mostrar dezenas de tabelas todas abertas ao mesmo tempo; em vez
+  disso mostram um índice de títulos clicáveis, reduzindo drasticamente o scroll e o
+  "peso" visual. Os quadros do Anexo J (9, 10, 11) e do Anexo L (4-7) que por sua vez
+  agrupam vários sub-quadros ficam com dois níveis: um cartão exterior mais claro
+  (`grupo-quadros`) a conter os cartões dos sub-quadros. É puramente estrutural — gerado
+  por um script de transformação (não commitado) que envolve cada `<h3>`/`<h2>` interno
+  num `<details>`, sem tocar em nenhum id, classe ou lógica JS — e as tabelas de cada
+  quadro ganharam também um contentor com scroll horizontal próprio (em vez de alargar a
+  página toda) para as tabelas mais largas (Quadro 18, FIFO, etc.).
 - **Modelos Excel (.xlsx) para preencher linhas fora da aplicação**: em tabelas
   selecionadas, os botões "Descarregar modelo (Excel)" / "Importar Excel preenchido"
   permitem descarregar um ficheiro `.xlsx` real com os cabeçalhos da tabela e, nas colunas
