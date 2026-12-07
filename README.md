@@ -439,6 +439,11 @@ regenerar o `simulador-irs.html`.
   por um script de transformação (não commitado) que envolve cada `<h3>`/`<h2>` interno
   num `<details>`, sem tocar em nenhum id, classe ou lógica JS — e as tabelas de cada
   quadro ganharam também um contentor com scroll horizontal próprio (em vez de alargar a
+  página toda) para as tabelas mais largas (Quadro 18, FIFO, etc.). No Anexo J (originalmente
+  uma lista plana de ~20 quadros, difícil de percorrer), os Quadros 4A-4E.1, 5A-5D, 6A-6B,
+  7A-7C e 8A-8B ganharam o mesmo agrupamento por categoria de rendimento (Categoria A, H, B,
+  F, E — o Quadro 9, Categoria G, já tinha o seu próprio agrupamento), reduzindo a 9 os
+  cartões de topo visíveis de imediato, sem alterar nenhum id, classe ou lógica.
   página toda) para as tabelas mais largas (Quadro 18, FIFO, etc.).
 - **Modelos Excel (.xlsx) para preencher linhas fora da aplicação**: em tabelas
   selecionadas, os botões "Descarregar modelo (Excel)" / "Importar Excel preenchido"
