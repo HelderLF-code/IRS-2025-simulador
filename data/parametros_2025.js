@@ -134,6 +134,42 @@ const PARAMETROS_2025 = {
   // tributados em sede de IRC). Não se aplica aos outros códigos da Categoria E nem fora do
   // englobamento (nesse caso tributam-se pela taxa especial/liberatória sobre o valor total).
   codigosDividendosCategoriaE: ["E10", "E33"],
+  // Art.º 43.º, n.º 2, al. a), do CIRS: um imóvel do Quadro 4 do Anexo G perde a exclusão de
+  // 50% (passa a contar a 100%) quando beneficiou de apoio não reembolsável do Estado/
+  // entidades públicas acima desta percentagem do valor patrimonial tributário (Quadro 4D)
+  // e foi vendido antes de decorrido este prazo — aproximação: conta-se a partir do ano/mês
+  // do apoio declarado (não há campo próprio para a data de receção da obra/último
+  // pagamento, que é o que a lei usa quando posterior).
+  apoioNaoReembolsavelLimitePercentual: 0.30,
+  apoioNaoReembolsavelPrazoAnos: 10,
+  // Art.º 43.º, n.º 3 e n.º 5, do CIRS: exclusões aplicadas ao ganho (quando positivo) das
+  // partes sociais/valores mobiliários do Quadro 9 do Anexo G, antes e independentemente da
+  // opção pelo englobamento (n.º 6) — 50% para micro/pequenas empresas não cotadas (Quadro
+  // 9A); para os restantes valores mobiliários admitidos à negociação ou OIC abertos (exceto
+  // os de n.º 3 e os do art.º 72.º, n.º 18, als. b)/c)), uma percentagem crescente consoante
+  // o prazo de detenção. "prazoDetencao" está do maior para o menor; usa-se o primeiro cujo
+  // limiar de anos seja atingido.
+  exclusaoPartesSociaisCategoriaG: {
+    microPequenasEmpresas: 0.50,
+    prazoDetencao: [
+      { anos: 8, percentagem: 0.30 },
+      { anos: 5, percentagem: 0.20 },
+      { anos: 2, percentagem: 0.10 }
+    ]
+  },
+  // Exclusões já embutidas no próprio código de rendimento dos Quadros 10 (organismos de
+  // investimento coletivo) e 11B (organismos de investimento alternativo imobiliário) do
+  // Anexo G — não dependem de prazo de detenção nem de cálculo, o código já as identifica.
+  exclusoesCodigoCategoriaG: {
+    G33: 0.10, G34: 0.20, G35: 0.30,
+    G42: 0.025, G43: 0.05, G44: 0.075, G45: 0.10
+  },
+  // Art.º 43.º, n.º 22, do CIRS: ganhos (e perdas) com criptoativos detidos há 365 dias ou
+  // mais ficam totalmente excluídos de tributação — exceto quando a contraparte não for
+  // residente na UE/EEE ou em Estado com convenção para evitar a dupla tributação aplicável
+  // (n.º 24 — Quadro 18B do Anexo G), caso em que a isenção não se aplica independentemente
+  // do prazo de detenção.
+  prazoIsencaoCriptoativosDias: 365,
   // Deduções à coleta por despesas gerais (art.º 78.º e seguintes do CIRS), a partir dos
   // totais anuais registados no e-fatura. "porAgregado: true" nos limites significa que o
   // limite duplica em tributação conjunta (2 sujeitos passivos); os restantes são já por

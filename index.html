@@ -924,10 +924,18 @@ retenção na fonte.</small></p>
 <h2>Anexo G — Mais-Valias e Outros Incrementos Patrimoniais</h2>
 <p class="aviso-topo">
   Este é o anexo mais extenso de todos (19 quadros) — estão todos implementados, com nomes
-  de campo confirmados contra um exemplo real.
-  <strong>O cálculo de mais-valias ainda não está implementado</strong> — regras próprias e
-  complexas (correção monetária, exclusão de 50% do saldo, reinvestimento, etc.) — os dados
-  ficam guardados e exportados no XML, mas a estimativa não os usa.
+  de campo confirmados contra um exemplo real. A maioria já entra no cálculo da estimativa:
+  imóveis (Quadro 4, com correção monetária e reinvestimento), cessão de posições
+  contratuais/estruturas fiduciárias (Quadro 7), propriedade intelectual (Quadro 6), cessão
+  de créditos (Quadro 8), partes sociais/valores mobiliários (Quadro 9, com as exclusões por
+  tipo de empresa e prazo de detenção), OIC e OIC imobiliário alternativo (Quadros 10/11B),
+  derivados/warrants/certificados (Quadro 13), outros incrementos patrimoniais (Quadro 14) e
+  criptoativos (Quadro 18, com a isenção a 365 dias). A opção pelo englobamento do Quadro 15
+  controla estes últimos em bloco (taxa especial de 28%/35% ou juntar tudo ao rendimento
+  global). <strong>Ficam de fora</strong>: imóveis reabilitados/alienação a EGF-UGF (Quadros
+  4A/4C), amortização de crédito à habitação (Quadro 19), perda de residência — exit tax
+  (Quadro 12), e a alienação de UP's em fundos imobiliários alternativos (Quadro 11A) — os
+  dados continuam a ser capturados e exportados no XML, só não entram ainda na estimativa.
 </p>
 
 <details class="quadro" open><summary>Alienação onerosa de imóveis (Quadro 4)</summary>
@@ -1200,6 +1208,11 @@ retenção na fonte.</small></p>
 
 </details>
 <details class="quadro"><summary>Alienação onerosa de partes sociais e outros valores mobiliários (Quadro 9)</summary>
+<p class="aviso-topo">
+  "Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado): aplica a taxa
+  agravada de 35% em vez dos 28% gerais (art.º 72.º, n.º 18) quando a entidade emitente está
+  sediada num território com regime fiscal claramente mais favorável e não há retenção.
+</p>
 <datalist id="listaCodigoG09">
   <option value="G01">G01 — Alienação onerosa de ações</option>
   <option value="G02">G02 — Alienação onerosa de quotas</option>
@@ -1220,7 +1233,7 @@ retenção na fonte.</small></p>
     <th>Titular</th><th>NIF</th><th>Código</th>
     <th>Ano realiz.</th><th>Mês</th><th>Dia</th><th>Valor realização (€)</th>
     <th>Ano aquis.</th><th>Mês</th><th>Dia</th><th>Valor aquisição (€)</th>
-    <th>Despesas/encargos (€)</th><th>País contraparte</th><th>Valores mob. admitidos/OIC abertos?</th><th>Nota (carta)</th><th></th>
+    <th>Despesas/encargos (€)</th><th>País contraparte</th><th>Valores mob. admitidos/OIC abertos?</th><th>Paraíso fiscal (35%)</th><th>Nota (carta)</th><th></th>
   </tr></thead>
   <tbody></tbody>
 </table></div>
@@ -1426,6 +1439,10 @@ retenção na fonte.</small></p>
 
 </details>
 <details class="quadro"><summary>Instrumentos financeiros derivados, warrants e certificados (Quadro 13)</summary>
+<p class="aviso-topo">
+  "Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado) — ver explicação no
+  Quadro 9.
+</p>
 <datalist id="listaCodigoOperacaoG13">
   <option value="G51">G51 — Instrumentos financeiros derivados</option>
   <option value="G52">G52 — Warrants autónomos</option>
@@ -1433,7 +1450,7 @@ retenção na fonte.</small></p>
   <option value="G54">G54 — Outros instrumentos financeiros complexos</option>
 </datalist>
 <div class="tabela-scroll"><table id="tabelaAnexoG13">
-  <thead><tr><th>Cód. operação</th><th>Titular</th><th>Rendimento líquido (€)</th><th>País da contraparte</th><th></th></tr></thead>
+  <thead><tr><th>Cód. operação</th><th>Titular</th><th>Rendimento líquido (€)</th><th>País da contraparte</th><th>Paraíso fiscal (35%)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -1510,6 +1527,9 @@ retenção na fonte.</small></p>
   como dos imóveis recuperados/reabilitação (Quadro 4A) e EGF/UGF (Quadro 4C). Se optar,
   fica obrigado a englobar a totalidade dos rendimentos da Categoria G, incluindo os
   Quadros 10 e 11B.
+  <strong>Esta opção já afeta o cálculo da estimativa</strong> para os Quadros 6, 8, 9, 10,
+  11B, 13, 14 e 18 — os Quadros 4A, 4C e 12 continuam fora do cálculo (ver aviso no topo do
+  anexo), por isso esta opção não tem ainda qualquer efeito sobre eles na estimativa.
 </p>
 <div class="row">
   <div><label>Opta pelo englobamento? <small class="hint">(15.1)</small></label>
@@ -3236,6 +3256,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
         { classe: "ag09-despesas", numero: true },
         { classe: "ag09-pais", opcoes: { tipo: "datalist", id: "listaPaises" } },
         { classe: "ag09-respeitavm", checkbox: true },
+        { classe: "ag09-paraiso", checkbox: true },
         { classe: "ag09-nota" }
       ]
     },
@@ -3349,7 +3370,8 @@ indicares, assume-se o escalão mais baixo.</small></p>
         { classe: "ag13-codoperacao", opcoes: { tipo: "datalist", id: "listaCodigoOperacaoG13" } },
         { classe: "ag13-titular", opcoes: { tipo: "fixo", valores: ["A", "B", "D1"] } },
         { classe: "ag13-rendimento", numero: true },
-        { classe: "ag13-pais", opcoes: { tipo: "datalist", id: "listaPaises" } }
+        { classe: "ag13-pais", opcoes: { tipo: "datalist", id: "listaPaises" } },
+        { classe: "ag13-paraiso", checkbox: true }
       ]
     },
     tabelaAnexoG14: {
@@ -5017,6 +5039,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       <td><select class="ag13-titular"><option value="A">A</option><option value="B">B</option><option value="D1">D1</option></select></td>
       <td><input class="ag13-rendimento" type="number" step="0.01"></td>
       <td><input class="ag13-pais" size="4" list="listaPaises"></td>
+      <td><input class="ag13-paraiso" type="checkbox"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
     tbody.appendChild(tr);
@@ -5027,7 +5050,8 @@ indicares, assume-se o escalão mais baixo.</small></p>
       codigoOperacao: tr.querySelector(".ag13-codoperacao").value,
       titular: tr.querySelector(".ag13-titular").value,
       rendimentoLiquido: tr.querySelector(".ag13-rendimento").value || 0,
-      paisContraparte: tr.querySelector(".ag13-pais").value || undefined
+      paisContraparte: tr.querySelector(".ag13-pais").value || undefined,
+      paraisoFiscal: tr.querySelector(".ag13-paraiso").checked
     }));
   }
 
@@ -5494,6 +5518,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       <td><input class="ag09-despesas" type="number" step="0.01"></td>
       <td><input class="ag09-pais" size="4" list="listaPaises"></td>
       <td><input class="ag09-respeitavm" type="checkbox"></td>
+      <td><input class="ag09-paraiso" type="checkbox"></td>
       <td><input class="ag09-nota" size="14" placeholder="opcional"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -5516,6 +5541,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       despesasEncargos: tr.querySelector(".ag09-despesas").value || 0,
       paisContraparte: tr.querySelector(".ag09-pais").value || undefined,
       respeitaValoresMobiliarios: tr.querySelector(".ag09-respeitavm").checked,
+      paraisoFiscal: tr.querySelector(".ag09-paraiso").checked,
       nota: tr.querySelector(".ag09-nota").value.trim() || undefined
     }));
   }

@@ -924,10 +924,18 @@ retenção na fonte.</small></p>
 <h2>Anexo G — Mais-Valias e Outros Incrementos Patrimoniais</h2>
 <p class="aviso-topo">
   Este é o anexo mais extenso de todos (19 quadros) — estão todos implementados, com nomes
-  de campo confirmados contra um exemplo real.
-  <strong>O cálculo de mais-valias ainda não está implementado</strong> — regras próprias e
-  complexas (correção monetária, exclusão de 50% do saldo, reinvestimento, etc.) — os dados
-  ficam guardados e exportados no XML, mas a estimativa não os usa.
+  de campo confirmados contra um exemplo real. A maioria já entra no cálculo da estimativa:
+  imóveis (Quadro 4, com correção monetária e reinvestimento), cessão de posições
+  contratuais/estruturas fiduciárias (Quadro 7), propriedade intelectual (Quadro 6), cessão
+  de créditos (Quadro 8), partes sociais/valores mobiliários (Quadro 9, com as exclusões por
+  tipo de empresa e prazo de detenção), OIC e OIC imobiliário alternativo (Quadros 10/11B),
+  derivados/warrants/certificados (Quadro 13), outros incrementos patrimoniais (Quadro 14) e
+  criptoativos (Quadro 18, com a isenção a 365 dias). A opção pelo englobamento do Quadro 15
+  controla estes últimos em bloco (taxa especial de 28%/35% ou juntar tudo ao rendimento
+  global). <strong>Ficam de fora</strong>: imóveis reabilitados/alienação a EGF-UGF (Quadros
+  4A/4C), amortização de crédito à habitação (Quadro 19), perda de residência — exit tax
+  (Quadro 12), e a alienação de UP's em fundos imobiliários alternativos (Quadro 11A) — os
+  dados continuam a ser capturados e exportados no XML, só não entram ainda na estimativa.
 </p>
 
 <details class="quadro" open><summary>Alienação onerosa de imóveis (Quadro 4)</summary>
@@ -1200,6 +1208,11 @@ retenção na fonte.</small></p>
 
 </details>
 <details class="quadro"><summary>Alienação onerosa de partes sociais e outros valores mobiliários (Quadro 9)</summary>
+<p class="aviso-topo">
+  "Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado): aplica a taxa
+  agravada de 35% em vez dos 28% gerais (art.º 72.º, n.º 18) quando a entidade emitente está
+  sediada num território com regime fiscal claramente mais favorável e não há retenção.
+</p>
 <datalist id="listaCodigoG09">
   <option value="G01">G01 — Alienação onerosa de ações</option>
   <option value="G02">G02 — Alienação onerosa de quotas</option>
@@ -1220,7 +1233,7 @@ retenção na fonte.</small></p>
     <th>Titular</th><th>NIF</th><th>Código</th>
     <th>Ano realiz.</th><th>Mês</th><th>Dia</th><th>Valor realização (€)</th>
     <th>Ano aquis.</th><th>Mês</th><th>Dia</th><th>Valor aquisição (€)</th>
-    <th>Despesas/encargos (€)</th><th>País contraparte</th><th>Valores mob. admitidos/OIC abertos?</th><th>Nota (carta)</th><th></th>
+    <th>Despesas/encargos (€)</th><th>País contraparte</th><th>Valores mob. admitidos/OIC abertos?</th><th>Paraíso fiscal (35%)</th><th>Nota (carta)</th><th></th>
   </tr></thead>
   <tbody></tbody>
 </table></div>
@@ -1426,6 +1439,10 @@ retenção na fonte.</small></p>
 
 </details>
 <details class="quadro"><summary>Instrumentos financeiros derivados, warrants e certificados (Quadro 13)</summary>
+<p class="aviso-topo">
+  "Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado) — ver explicação no
+  Quadro 9.
+</p>
 <datalist id="listaCodigoOperacaoG13">
   <option value="G51">G51 — Instrumentos financeiros derivados</option>
   <option value="G52">G52 — Warrants autónomos</option>
@@ -1433,7 +1450,7 @@ retenção na fonte.</small></p>
   <option value="G54">G54 — Outros instrumentos financeiros complexos</option>
 </datalist>
 <div class="tabela-scroll"><table id="tabelaAnexoG13">
-  <thead><tr><th>Cód. operação</th><th>Titular</th><th>Rendimento líquido (€)</th><th>País da contraparte</th><th></th></tr></thead>
+  <thead><tr><th>Cód. operação</th><th>Titular</th><th>Rendimento líquido (€)</th><th>País da contraparte</th><th>Paraíso fiscal (35%)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -1510,6 +1527,9 @@ retenção na fonte.</small></p>
   como dos imóveis recuperados/reabilitação (Quadro 4A) e EGF/UGF (Quadro 4C). Se optar,
   fica obrigado a englobar a totalidade dos rendimentos da Categoria G, incluindo os
   Quadros 10 e 11B.
+  <strong>Esta opção já afeta o cálculo da estimativa</strong> para os Quadros 6, 8, 9, 10,
+  11B, 13, 14 e 18 — os Quadros 4A, 4C e 12 continuam fora do cálculo (ver aviso no topo do
+  anexo), por isso esta opção não tem ainda qualquer efeito sobre eles na estimativa.
 </p>
 <div class="row">
   <div><label>Opta pelo englobamento? <small class="hint">(15.1)</small></label>
@@ -2592,6 +2612,42 @@ const PARAMETROS_2025 = {
   // tributados em sede de IRC). Não se aplica aos outros códigos da Categoria E nem fora do
   // englobamento (nesse caso tributam-se pela taxa especial/liberatória sobre o valor total).
   codigosDividendosCategoriaE: ["E10", "E33"],
+  // Art.º 43.º, n.º 2, al. a), do CIRS: um imóvel do Quadro 4 do Anexo G perde a exclusão de
+  // 50% (passa a contar a 100%) quando beneficiou de apoio não reembolsável do Estado/
+  // entidades públicas acima desta percentagem do valor patrimonial tributário (Quadro 4D)
+  // e foi vendido antes de decorrido este prazo — aproximação: conta-se a partir do ano/mês
+  // do apoio declarado (não há campo próprio para a data de receção da obra/último
+  // pagamento, que é o que a lei usa quando posterior).
+  apoioNaoReembolsavelLimitePercentual: 0.30,
+  apoioNaoReembolsavelPrazoAnos: 10,
+  // Art.º 43.º, n.º 3 e n.º 5, do CIRS: exclusões aplicadas ao ganho (quando positivo) das
+  // partes sociais/valores mobiliários do Quadro 9 do Anexo G, antes e independentemente da
+  // opção pelo englobamento (n.º 6) — 50% para micro/pequenas empresas não cotadas (Quadro
+  // 9A); para os restantes valores mobiliários admitidos à negociação ou OIC abertos (exceto
+  // os de n.º 3 e os do art.º 72.º, n.º 18, als. b)/c)), uma percentagem crescente consoante
+  // o prazo de detenção. "prazoDetencao" está do maior para o menor; usa-se o primeiro cujo
+  // limiar de anos seja atingido.
+  exclusaoPartesSociaisCategoriaG: {
+    microPequenasEmpresas: 0.50,
+    prazoDetencao: [
+      { anos: 8, percentagem: 0.30 },
+      { anos: 5, percentagem: 0.20 },
+      { anos: 2, percentagem: 0.10 }
+    ]
+  },
+  // Exclusões já embutidas no próprio código de rendimento dos Quadros 10 (organismos de
+  // investimento coletivo) e 11B (organismos de investimento alternativo imobiliário) do
+  // Anexo G — não dependem de prazo de detenção nem de cálculo, o código já as identifica.
+  exclusoesCodigoCategoriaG: {
+    G33: 0.10, G34: 0.20, G35: 0.30,
+    G42: 0.025, G43: 0.05, G44: 0.075, G45: 0.10
+  },
+  // Art.º 43.º, n.º 22, do CIRS: ganhos (e perdas) com criptoativos detidos há 365 dias ou
+  // mais ficam totalmente excluídos de tributação — exceto quando a contraparte não for
+  // residente na UE/EEE ou em Estado com convenção para evitar a dupla tributação aplicável
+  // (n.º 24 — Quadro 18B do Anexo G), caso em que a isenção não se aplica independentemente
+  // do prazo de detenção.
+  prazoIsencaoCriptoativosDias: 365,
   // Deduções à coleta por despesas gerais (art.º 78.º e seguintes do CIRS), a partir dos
   // totais anuais registados no e-fatura. "porAgregado: true" nos limites significa que o
   // limite duplica em tributação conjunta (2 sujeitos passivos); os restantes são já por
@@ -3175,6 +3231,23 @@ if (typeof module !== "undefined" && module.exports) {
     return meses > 24;
   }
 
+  // Número de anos (fracionário) entre duas datas — usado nos prazos de detenção do art.º
+  // 43.º do CIRS (partes sociais, n.º 5) e no prazo de isenção dos criptoativos (n.º 22, em
+  // dias, ver `diasEntreDatas`). Mês/dia em falta assumem-se como o início do período.
+  function anosEntreDatas(anoA, mesA, diaA, anoR, mesR, diaR) {
+    if (!anoA || !anoR) return 0;
+    const dataA = new Date(Number(anoA), (Number(mesA) || 1) - 1, Number(diaA) || 1);
+    const dataR = new Date(Number(anoR), (Number(mesR) || 1) - 1, Number(diaR) || 1);
+    return (dataR - dataA) / (1000 * 60 * 60 * 24 * 365.25);
+  }
+
+  function diasEntreDatas(anoA, mesA, diaA, anoR, mesR, diaR) {
+    if (!anoA || !anoR) return 0;
+    const dataA = new Date(Number(anoA), (Number(mesA) || 1) - 1, Number(diaA) || 1);
+    const dataR = new Date(Number(anoR), (Number(mesR) || 1) - 1, Number(diaR) || 1);
+    return Math.round((dataR - dataA) / (1000 * 60 * 60 * 24));
+  }
+
   // Campos "efetivamente reinvestidos" do Quadro 5 do Anexo G (excluem os campos 5006/5012
   // e 5026/5036, que são só a "intenção de reinvestimento" declarada, não o valor já
   // concretizado — só este último conta para a isenção, art.º 10.º, n.º 5, do CIRS).
@@ -3243,6 +3316,24 @@ if (typeof module !== "undefined" && module.exports) {
     const comCampo = imoveis.map((i, idx) => ({ ...i, campo: String(i.nlinha || (4001 + idx)) }));
     const linhasTributaveis = comCampo.filter(i => !camposExcluidos.has(i.campo));
 
+    // Art.º 43.º, n.º 2, al. a): perde a exclusão de 50% (conta a 100%) quando o imóvel
+    // beneficiou de apoio não reembolsável acima do limite do VPT e foi vendido antes do
+    // prazo (Quadro 4D) — ver parâmetros `apoioNaoReembolsavelLimitePercentual`/`...PrazoAnos`.
+    const limitePercentual = parametros.apoioNaoReembolsavelLimitePercentual ?? 0.30;
+    const prazoAnos = parametros.apoioNaoReembolsavelPrazoAnos ?? 10;
+    const comCampoPorCampo = new Map(comCampo.map(i => [i.campo, i]));
+    const camposSemExclusao = new Set();
+    (q4.apoioNaoReembolsavel || []).forEach(a => {
+      const campo = String(a.campoQ4);
+      const linha = comCampoPorCampo.get(campo);
+      if (!linha) return;
+      const valorApoio = Number(a.valorApoio) || 0;
+      const vpt = Number(a.valorPatrimonialTributario) || 0;
+      if (vpt <= 0 || valorApoio <= vpt * limitePercentual) return;
+      const anos = anosEntreDatas(a.anoApoio, a.mesApoio, 1, linha.anoRealizacao, linha.mesRealizacao, linha.diaRealizacao);
+      if (anos < prazoAnos) camposSemExclusao.add(campo);
+    });
+
     const detalhe = linhasTributaveis.map(i => {
       const temCorrecao = decorreramMaisDe24Meses(i.anoAquisicao, i.mesAquisicao, i.diaAquisicao, i.anoRealizacao, i.mesRealizacao, i.diaRealizacao);
       const coeficiente = temCorrecao ? coeficienteDesvalorizacaoMoeda(i.anoAquisicao, parametros) : 1;
@@ -3251,7 +3342,7 @@ if (typeof module !== "undefined" && module.exports) {
       const despesasEncargos = Number(i.despesasEncargos) || 0;
       const valorAquisicaoCorrigido = valorAquisicao * coeficiente;
       const resultado = valorRealizacao - valorAquisicaoCorrigido - despesasEncargos;
-      return { campo: i.campo, valorRealizacao, valorAquisicao, coeficiente, valorAquisicaoCorrigido, despesasEncargos, resultado };
+      return { campo: i.campo, valorRealizacao, valorAquisicao, coeficiente, valorAquisicaoCorrigido, despesasEncargos, resultado, semExclusao: camposSemExclusao.has(i.campo) };
     });
 
     const saldo = detalhe.reduce((acc, l) => acc + l.resultado, 0);
@@ -3262,8 +3353,10 @@ if (typeof module !== "undefined" && module.exports) {
     const exclusao2 = calcularExclusaoReinvestimento(q5.reinvestimento2, linhasPorCampo);
     const ganhoExcluidoReinvestimento = exclusao1.ganhoExcluido + exclusao2.ganhoExcluido;
 
-    const saldoAposReinvestimento = saldo - ganhoExcluidoReinvestimento;
-    const rendimentoTributavel = saldoAposReinvestimento > 0 ? saldoAposReinvestimento * 0.5 : 0;
+    const saldoComExclusao = detalhe.filter(l => !l.semExclusao).reduce((acc, l) => acc + l.resultado, 0) - ganhoExcluidoReinvestimento;
+    const saldoSemExclusao = detalhe.filter(l => l.semExclusao).reduce((acc, l) => acc + l.resultado, 0);
+    const saldoAposReinvestimento = saldoComExclusao + saldoSemExclusao;
+    const rendimentoTributavel = Math.max(0, saldoComExclusao) * 0.5 + Math.max(0, saldoSemExclusao);
 
     return {
       detalhe,
@@ -3296,6 +3389,182 @@ if (typeof module !== "undefined" && module.exports) {
     return { detalhe, saldo, rendimentoTributavel };
   }
 
+  // Anexo G, saldo das partes sociais e outros valores mobiliários (Quadro 9, art.º 10.º,
+  // n.º 1, al. b), CIRS): ganho de cada linha = valor de realização - valor de aquisição -
+  // despesas/encargos. Excluem-se as linhas referenciadas no Quadro 9B (regime de
+  // neutralidade fiscal — sem tributação nesta transmissão) e no Quadro 9E (alienação a
+  // EGF/UGF — tributação autónoma própria, ainda não implementada). Às restantes, quando o
+  // ganho da linha é positivo, aplica-se uma única redução (nunca as duas):
+  //  - 50% se a linha estiver referenciada no Quadro 9A (micro/pequena empresa não cotada,
+  //    art.º 43.º, n.º 3);
+  //  - senão, consoante o prazo de detenção, se a linha respeitar a valores mobiliários
+  //    admitidos à negociação ou OIC abertos (art.º 43.º, n.º 5).
+  // As linhas assinaladas como "paraíso fiscal" (sem código que o distinga — ver art.º 72.º,
+  // n.º 18 — sinalizador de apoio ao cálculo) entram num saldo à parte, tributado à taxa
+  // agravada em vez da taxa especial geral quando não há englobamento.
+  function calcularSaldoPartesSociaisAnexoG(quadro09, parametros) {
+    const q9 = quadro09 || {};
+    const linhas = q9.linhas || [];
+    const comCampo = linhas.map((l, idx) => ({ ...l, campo: String(l.nlinha || (9001 + idx)) }));
+
+    const camposNeutralidade = new Set((q9.neutralidadeFiscal || []).map(i => String(i.campoQ9)).filter(Boolean));
+    const camposEgfUgf = new Set((q9.egfUgf || []).map(i => String(i.campoQ9)).filter(Boolean));
+    const camposMicroPequenas = new Set((q9.microPequenas || []).map(i => String(i.campoQ9)).filter(Boolean));
+
+    const cfg = parametros.exclusaoPartesSociaisCategoriaG || {};
+    const prazoDetencao = cfg.prazoDetencao || [];
+    const percentagemPorPrazo = anos => {
+      const faixa = prazoDetencao.find(f => anos >= f.anos);
+      return faixa ? faixa.percentagem : 0;
+    };
+
+    const linhasTributaveis = comCampo.filter(l => !camposNeutralidade.has(l.campo) && !camposEgfUgf.has(l.campo));
+
+    const detalhe = linhasTributaveis.map(l => {
+      const valorRealizacao = Number(l.valorRealizacao) || 0;
+      const valorAquisicao = Number(l.valorAquisicao) || 0;
+      const despesasEncargos = Number(l.despesasEncargos) || 0;
+      const ganho = valorRealizacao - valorAquisicao - despesasEncargos;
+
+      const microPequena = camposMicroPequenas.has(l.campo);
+      let percentagemExclusao = 0;
+      if (ganho > 0) {
+        if (microPequena) {
+          percentagemExclusao = cfg.microPequenasEmpresas ?? 0;
+        } else if (l.respeitaValoresMobiliarios) {
+          const anos = anosEntreDatas(l.anoAquisicao, l.mesAquisicao, l.diaAquisicao, l.anoRealizacao, l.mesRealizacao, l.diaRealizacao);
+          percentagemExclusao = percentagemPorPrazo(anos);
+        }
+      }
+      const resultado = ganho > 0 ? ganho * (1 - percentagemExclusao) : ganho;
+      return { campo: l.campo, valorRealizacao, valorAquisicao, despesasEncargos, ganho, microPequena, percentagemExclusao, resultado, paraisoFiscal: !!l.paraisoFiscal };
+    });
+
+    const saldoNormal = detalhe.filter(l => !l.paraisoFiscal).reduce((acc, l) => acc + l.resultado, 0);
+    const saldoParaisoFiscal = detalhe.filter(l => l.paraisoFiscal).reduce((acc, l) => acc + l.resultado, 0);
+
+    return {
+      detalhe,
+      rendimentoTributavelNormal: Math.max(0, saldoNormal),
+      rendimentoTributavelParaisoFiscal: Math.max(0, saldoParaisoFiscal)
+    };
+  }
+
+  // Anexo G, Quadro 18 (alienação onerosa de criptoativos que não constituam valores
+  // mobiliários — art.º 10.º, n.º 1, al. k), CIRS): ganho de cada linha = valor de
+  // realização - valor de aquisição - despesas/encargos. Sem redução de 50% nem escalonada
+  // (essas só se aplicam às alíneas a/c/d e b) — mas com isenção TOTAL do ganho (e da perda,
+  // que fica fora do saldo) quando detidos há 365 dias ou mais (art.º 43.º, n.º 22). Essa
+  // isenção não se aplica às linhas do Quadro 18B (contraparte não residente na UE/EEE nem
+  // em Estado com convenção aplicável — art.º 43.º, n.º 24), mesmo que detidos há mais tempo.
+  function calcularSaldoCriptoativosAnexoG(quadro18, parametros) {
+    const q18 = quadro18 || {};
+    const prazoDias = parametros.prazoIsencaoCriptoativosDias ?? 365;
+
+    const calcularGrupo = (linhas, isentoPorPrazo) => (linhas || []).map(l => {
+      const valorRealizacao = Number(l.valorRealizacao) || 0;
+      const valorAquisicao = Number(l.valorAquisicao) || 0;
+      const despesasEncargos = Number(l.despesasEncargos) || 0;
+      const dias = diasEntreDatas(l.anoAquisicao, l.mesAquisicao, l.diaAquisicao, l.anoRealizacao, l.mesRealizacao, l.diaRealizacao);
+      const isento = isentoPorPrazo && dias >= prazoDias;
+      const resultado = isento ? 0 : valorRealizacao - valorAquisicao - despesasEncargos;
+      return { valorRealizacao, valorAquisicao, despesasEncargos, dias, isento, resultado };
+    });
+
+    const detalheA = calcularGrupo(q18.grupoA, true);
+    const detalheB = calcularGrupo(q18.grupoB, false);
+    const saldo = [...detalheA, ...detalheB].reduce((acc, l) => acc + l.resultado, 0);
+
+    return { detalheA, detalheB, rendimentoTributavel: Math.max(0, saldo) };
+  }
+
+  // Anexo G, saldo combinado dos restantes quadros sem exclusão de 50%/prazo (sempre a
+  // 100% do ganho, quando positivo): Quadro 6 (propriedade intelectual — este, sim, com
+  // exclusão de 50%, art.º 43.º, n.º 2, al. c)), Quadro 8 (cessão de créditos/prestações),
+  // Quadro 10 (resgate/liquidação de OIC) e Quadro 11B (resgate de OIC imobiliário
+  // alternativo) — com as exclusões já embutidas no próprio código de rendimento — e Quadro
+  // 14 (outros incrementos patrimoniais). Juntam-se num único saldo porque nenhum destes
+  // tem qualquer exclusão dependente de prazo de detenção ou de tipo de empresa.
+  function calcularSaldoOutrosQuadrosAnexoG(anexoG, parametros) {
+    const g = anexoG || {};
+
+    const q06 = g.quadro06 || [];
+    const saldoQ06 = q06.reduce((acc, l) => {
+      const ganho = (Number(l.valorRealizacao) || 0) - (Number(l.valorAquisicao) || 0) - (Number(l.despesasEncargos) || 0);
+      return acc + (ganho > 0 ? ganho * 0.5 : ganho);
+    }, 0);
+
+    const q08 = g.quadro08 || [];
+    const saldoQ08 = q08.reduce((acc, l) => acc + ((Number(l.importanciaRecebida) || 0) - (Number(l.valor) || 0)), 0);
+
+    const exclusoesCodigo = parametros.exclusoesCodigoCategoriaG || {};
+    const q10 = g.quadro10 || [];
+    const saldoQ10 = q10.reduce((acc, l) => {
+      const percentagem = exclusoesCodigo[String(l.codigo || "").toUpperCase()] || 0;
+      return acc + (Number(l.rendimento) || 0) * (1 - percentagem);
+    }, 0);
+
+    const q11B = (g.quadro11 && g.quadro11.grupoB) || [];
+    const saldoQ11B = q11B.reduce((acc, l) => {
+      const percentagem = exclusoesCodigo[String(l.codigo || "").toUpperCase()] || 0;
+      return acc + (Number(l.rendimento) || 0) * (1 - percentagem);
+    }, 0);
+
+    const q14 = (g.quadro14 && g.quadro14.linhas) || [];
+    const saldoQ14 = q14.reduce((acc, l) => acc + (Number(l.rendimento) || 0), 0);
+
+    const saldo = saldoQ06 + saldoQ08 + saldoQ10 + saldoQ11B + saldoQ14;
+    return { saldoQ06, saldoQ08, saldoQ10, saldoQ11B, saldoQ14, rendimentoTributavel: Math.max(0, saldo) };
+  }
+
+  // Junta os saldos do Quadro 9 (partes sociais), do Quadro 18 (criptoativos) e dos
+  // restantes quadros "autónomos" do Anexo G (6, 8, 10, 11B, 14 — ver funções acima) num
+  // único motor: por omissão, tributados à taxa especial de 28% (e 35% nas linhas
+  // assinaladas como de paraíso fiscal — Quadros 9/13); por opção pelo englobamento (Quadro
+  // 15, um único interruptor para todos), somam-se ao rendimento global. As exclusões por
+  // tipo de empresa/prazo de detenção (Quadro 9) e a isenção dos criptoativos a 365 dias
+  // (Quadro 18) aplicam-se sempre, independentemente da opção pelo englobamento (art.º 43.º,
+  // n.º 6, do CIRS). O Quadro 13 (derivados/warrants/certificados) soma-se diretamente pelo
+  // "rendimento líquido" de cada linha (já líquido, sem mais nenhuma dedução) — exceto as
+  // linhas de paraíso fiscal, que vão para o saldo à parte.
+  function calcularMaisValiasMobiliariasAnexoG(anexoG, parametros) {
+    const g = anexoG || {};
+    const partesSociais = calcularSaldoPartesSociaisAnexoG(g.quadro09, parametros);
+    const criptoativos = calcularSaldoCriptoativosAnexoG(g.quadro18, parametros);
+    const outros = calcularSaldoOutrosQuadrosAnexoG(g, parametros);
+
+    const q13 = g.quadro13 || [];
+    const rendimentoQ13Normal = q13.filter(l => !l.paraisoFiscal).reduce((acc, l) => acc + (Number(l.rendimentoLiquido) || 0), 0);
+    const rendimentoQ13ParaisoFiscal = q13.filter(l => l.paraisoFiscal).reduce((acc, l) => acc + (Number(l.rendimentoLiquido) || 0), 0);
+
+    const rendimentoNormal = partesSociais.rendimentoTributavelNormal + criptoativos.rendimentoTributavel +
+      outros.rendimentoTributavel + rendimentoQ13Normal;
+    const rendimentoParaisoFiscal = partesSociais.rendimentoTributavelParaisoFiscal + rendimentoQ13ParaisoFiscal;
+
+    const optaEnglobamento = !!g.quadro15OptaEnglobamento;
+    if (optaEnglobamento) {
+      return {
+        optaEnglobamento: true,
+        partesSociais, criptoativos, outros,
+        rendimentoNormal, rendimentoParaisoFiscal,
+        rendimentoEnglobado: rendimentoNormal + rendimentoParaisoFiscal,
+        coletaEspecial: 0
+      };
+    }
+
+    const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
+    const taxaParaiso = parametros.taxaParaisoFiscalCategoriaE ?? 0.35;
+    return {
+      optaEnglobamento: false,
+      partesSociais, criptoativos, outros,
+      rendimentoNormal, rendimentoParaisoFiscal,
+      rendimentoEnglobado: 0,
+      coletaEspecial: rendimentoNormal * taxa + rendimentoParaisoFiscal * taxaParaiso,
+      taxaEspecial: taxa,
+      taxaParaisoFiscal: taxaParaiso
+    };
+  }
+
   function deducaoPorDependentes(dependentes, parametros) {
     return dependentes.reduce((total, dep, idx) => {
       let valor = idx === 0
@@ -3324,6 +3593,7 @@ if (typeof module !== "undefined" && module.exports) {
     const categoriaE = calcularRendimentoCategoriaE(anexoE, parametros);
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
+    const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
 
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
     // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
@@ -3332,9 +3602,11 @@ if (typeof module !== "undefined" && module.exports) {
     // Categoria E só entra aqui quando se opta pelo englobamento (senão é tributada à parte,
     // na coleta especial abaixo, tal como a pensão de alimentos do código 405 do Anexo A). A
     // Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G) entra sempre por englobamento,
-    // já com a exclusão de 50% aplicada.
+    // já com a exclusão de 50% aplicada; a parte "mobiliária" (Quadros 6/8/9/10/11B/13/14/18)
+    // só entra aqui quando se opta pelo englobamento do Quadro 15 (senão é tributada à parte,
+    // na coleta especial abaixo, tal como a Categoria E).
     const rendimentoGlobal = categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
-      categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel;
+      categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado;
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
@@ -3354,7 +3626,8 @@ if (typeof module !== "undefined" && module.exports) {
     // código 405 do Anexo A (art.º 72.º, n.º 9, quando não há opção pelo englobamento)
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
-    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos;
+    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
+      categoriaGMobiliaria.coletaEspecial;
 
     const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
@@ -3377,6 +3650,7 @@ if (typeof module !== "undefined" && module.exports) {
       categoriaE,
       categoriaG,
       categoriaGQuadro07,
+      categoriaGMobiliaria,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -3404,6 +3678,7 @@ if (typeof module !== "undefined" && module.exports) {
     calcularRendimentoCategoriaE,
     calcularSaldoQuadro4AnexoG,
     calcularSaldoQuadro07AnexoG,
+    calcularMaisValiasMobiliariasAnexoG,
     coeficienteDesvalorizacaoMoeda,
     calcularDeducoesArt78,
     calcularDeducaoPensoesAlimentos,
@@ -6878,6 +7153,11 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const temCategoriaG = (categoriaG.detalhe || []).length > 0;
   const categoriaGQuadro07 = resultado.categoriaGQuadro07 || {};
   const temCategoriaGQuadro07 = (categoriaGQuadro07.detalhe || []).length > 0;
+  const categoriaGMobiliaria = resultado.categoriaGMobiliaria || {};
+  const rendimentoGMobiliaria = categoriaGMobiliaria.optaEnglobamento
+    ? categoriaGMobiliaria.rendimentoEnglobado
+    : categoriaGMobiliaria.rendimentoNormal + categoriaGMobiliaria.rendimentoParaisoFiscal;
+  const temCategoriaGMobiliaria = rendimentoGMobiliaria > 0.005;
 
   // Discriminação por origem (nota opcional em cada linha de rendimento) — só para
   // informação do cliente, não altera nenhum valor calculado.
@@ -6955,6 +7235,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
       : linha("Categoria E — rendimento sujeito a taxa especial (capitais)", categoriaE.rendimentoBrutoTaxasEspeciais)) : ""}
     ${temCategoriaG ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 4)", categoriaG.rendimentoTributavel) : ""}
     ${temCategoriaGQuadro07 ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 7)", categoriaGQuadro07.rendimentoTributavel) : ""}
+    ${temCategoriaGMobiliaria ? (categoriaGMobiliaria.optaEnglobamento
+      ? linha("Categoria G — mais-valias mobiliárias/criptoativos englobadas", rendimentoGMobiliaria)
+      : linha("Categoria G — mais-valias mobiliárias/criptoativos sujeitas a taxa especial", rendimentoGMobiliaria)) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
   ${notaExclusoesA}
@@ -6991,6 +7274,15 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   valor de aquisição do direito, do qual apenas 50% é tributado quando positivo (art.º 43.º, n.º 2, do
   CIRS).</p>` : ""}
   ${fraseG07}
+  ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento ? `<p class="nota">Mais-valias
+  mobiliárias e criptoativos (Anexo G, Quadros 6, 8, 9, 10, 11B, 13, 14 e 18): tributadas à parte, à
+  taxa especial de ${(categoriaGMobiliaria.taxaEspecial * 100).toFixed(0)}%${categoriaGMobiliaria.rendimentoParaisoFiscal > 0.005
+    ? ` (${formatarMoeda(categoriaGMobiliaria.rendimentoParaisoFiscal)} € à taxa agravada de
+  ${(categoriaGMobiliaria.taxaParaisoFiscal * 100).toFixed(0)}%, art.º 72.º, n.º 18, CIRS)` : ""},
+  somando-se diretamente à coleta líquida. Já refletem a exclusão de 50% para partes sociais de
+  micro/pequenas empresas e a exclusão por prazo de detenção para valores mobiliários admitidos à
+  negociação/OIC abertos (art.º 43.º, n.ºs 3 e 5), e a isenção total dos criptoativos detidos há 365
+  dias ou mais (n.º 22, exceto no Quadro 18B).</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
   <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta
@@ -7009,6 +7301,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaE && !categoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E)", categoriaE.coletaEspecial) : ""}
     ${resultado.categoriaA && resultado.categoriaA.coletaEspecialPensaoAlimentos > 0.005
       ? linha("Coleta especial — pensão de alimentos a 20% (Categoria A)", resultado.categoriaA.coletaEspecialPensaoAlimentos)
+      : ""}
+    ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento
+      ? linha("Coleta especial (Categoria G — mobiliárias/criptoativos)", categoriaGMobiliaria.coletaEspecial)
       : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
@@ -7825,6 +8120,7 @@ if (typeof module !== "undefined" && module.exports) {
         { classe: "ag09-despesas", numero: true },
         { classe: "ag09-pais", opcoes: { tipo: "datalist", id: "listaPaises" } },
         { classe: "ag09-respeitavm", checkbox: true },
+        { classe: "ag09-paraiso", checkbox: true },
         { classe: "ag09-nota" }
       ]
     },
@@ -7938,7 +8234,8 @@ if (typeof module !== "undefined" && module.exports) {
         { classe: "ag13-codoperacao", opcoes: { tipo: "datalist", id: "listaCodigoOperacaoG13" } },
         { classe: "ag13-titular", opcoes: { tipo: "fixo", valores: ["A", "B", "D1"] } },
         { classe: "ag13-rendimento", numero: true },
-        { classe: "ag13-pais", opcoes: { tipo: "datalist", id: "listaPaises" } }
+        { classe: "ag13-pais", opcoes: { tipo: "datalist", id: "listaPaises" } },
+        { classe: "ag13-paraiso", checkbox: true }
       ]
     },
     tabelaAnexoG14: {
@@ -9606,6 +9903,7 @@ if (typeof module !== "undefined" && module.exports) {
       <td><select class="ag13-titular"><option value="A">A</option><option value="B">B</option><option value="D1">D1</option></select></td>
       <td><input class="ag13-rendimento" type="number" step="0.01"></td>
       <td><input class="ag13-pais" size="4" list="listaPaises"></td>
+      <td><input class="ag13-paraiso" type="checkbox"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
     tbody.appendChild(tr);
@@ -9616,7 +9914,8 @@ if (typeof module !== "undefined" && module.exports) {
       codigoOperacao: tr.querySelector(".ag13-codoperacao").value,
       titular: tr.querySelector(".ag13-titular").value,
       rendimentoLiquido: tr.querySelector(".ag13-rendimento").value || 0,
-      paisContraparte: tr.querySelector(".ag13-pais").value || undefined
+      paisContraparte: tr.querySelector(".ag13-pais").value || undefined,
+      paraisoFiscal: tr.querySelector(".ag13-paraiso").checked
     }));
   }
 
@@ -10083,6 +10382,7 @@ if (typeof module !== "undefined" && module.exports) {
       <td><input class="ag09-despesas" type="number" step="0.01"></td>
       <td><input class="ag09-pais" size="4" list="listaPaises"></td>
       <td><input class="ag09-respeitavm" type="checkbox"></td>
+      <td><input class="ag09-paraiso" type="checkbox"></td>
       <td><input class="ag09-nota" size="14" placeholder="opcional"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -10105,6 +10405,7 @@ if (typeof module !== "undefined" && module.exports) {
       despesasEncargos: tr.querySelector(".ag09-despesas").value || 0,
       paisContraparte: tr.querySelector(".ag09-pais").value || undefined,
       respeitaValoresMobiliarios: tr.querySelector(".ag09-respeitavm").checked,
+      paraisoFiscal: tr.querySelector(".ag09-paraiso").checked,
       nota: tr.querySelector(".ag09-nota").value.trim() || undefined
     }));
   }

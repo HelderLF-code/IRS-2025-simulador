@@ -107,35 +107,64 @@ regenerar o `simulador-irs.html`.
   de captura/exportação de dados. No Quadro 12, o campo da modalidade de pagamento (B11,
   valores 1/2/3 para imediato/diferido/fracionado) foi extrapolado por analogia com o padrão
   usado no Q11B01 do Rosto — não totalmente confirmado.
-  **Cálculo de mais-valias — só o Quadro 4 (alienação onerosa de imóveis) está
-  implementado**: por linha, mais-valia/menos-valia = valor de realização - (valor de
-  aquisição × coeficiente de desvalorização da moeda, quando decorreram mais de 24 meses
-  entre aquisição e realização, art.º 50.º CIRS) - despesas e encargos. Ao saldo global é
-  ainda subtraído o ganho excluído por reinvestimento em habitação própria e permanente
-  (Quadro 5, art.º 10.º, n.º 5, do CIRS): por cada bloco de reinvestimento (1.ª/2.ª
-  alienação), a fração excluída = ganho da(s) linha(s) do Quadro 4 referenciadas ×
-  [valor efetivamente reinvestido / (valor de realização - valor do empréstimo amortizado
-  com o produto da venda)], limitada a 100%. Só contam para o valor reinvestido os campos
-  "reinvestimento efetuado" (5007-5011, 5013-5016 e réplica 5027-5040) — os campos de
-  "intenção de reinvestimento" (5006/5012 e réplica) são só informativos e não entram na
-  fórmula. O que resta do saldo (após a exclusão por reinvestimento) só é tributado em 50%
-  quando positivo (art.º 43.º, n.º 2, CIRS) e entra no rendimento global por englobamento.
-  Os coeficientes de desvalorização da moeda são os da Portaria n.º 382/2025/1, de 11 de
-  novembro (bens alienados em 2025) — confirmados pelo utilizador. Ficam de fora deste
-  cálculo (tratamento próprio, ainda não implementado): linhas referenciadas no Quadro 4A
-  (imóveis recuperados/reabilitação — tributação autónoma), linhas referenciadas no Quadro
-  4C (alienação a EGF/UGF — tributação autónoma) e linhas referenciadas no Quadro 4F
-  (alienação ao Estado/RA — isentas, corretamente excluídas do saldo). **O Quadro 7 (cessão
-  onerosa de posições contratuais/direitos sobre bens imóveis e estruturas fiduciárias)
-  também está implementado**: ganho por linha = valor de realização do direito - valor de
-  aquisição do direito (sem despesas/encargos nem correção monetária — não previstos para
-  este quadro), com a mesma exclusão de 50% do saldo positivo; ao contrário dos Quadros 6,
-  8, 9, 12, 13 e 18, o Quadro 7 não tem opção de tributação autónoma alternativa (não consta
-  da lista do Quadro 15), por isso não depende de taxas por confirmar. Os restantes quadros
-  do Anexo G (6, 8, 9, 10, 11, 12, 13, 14, 18, etc.) continuam capturados e exportados no
-  XML, mas sem entrar na estimativa — vários deles (6, 8, 9, 12, 13, 18) dependem da opção
-  de englobamento do Quadro 15 e, quando não englobados, de taxas de tributação autónoma
-  (art.º 72.º CIRS) ainda por confirmar.
+  **Cálculo de mais-valias — Quadro 4 (alienação onerosa de imóveis)**: por linha,
+  mais-valia/menos-valia = valor de realização - (valor de aquisição × coeficiente de
+  desvalorização da moeda, quando decorreram mais de 24 meses entre aquisição e realização,
+  art.º 50.º CIRS) - despesas e encargos. Ao saldo global é ainda subtraído o ganho excluído
+  por reinvestimento em habitação própria e permanente (Quadro 5, art.º 10.º, n.º 5, do
+  CIRS): por cada bloco de reinvestimento (1.ª/2.ª alienação), a fração excluída = ganho
+  da(s) linha(s) do Quadro 4 referenciadas × [valor efetivamente reinvestido / (valor de
+  realização - valor do empréstimo amortizado com o produto da venda)], limitada a 100%. Só
+  contam para o valor reinvestido os campos "reinvestimento efetuado" (5007-5011, 5013-5016
+  e réplica 5027-5040) — os campos de "intenção de reinvestimento" (5006/5012 e réplica) são
+  só informativos e não entram na fórmula. O que resta do saldo (após a exclusão por
+  reinvestimento) só é tributado em 50% quando positivo (art.º 43.º, n.º 2, CIRS) e entra no
+  rendimento global por englobamento — **exceto as linhas referenciadas no Quadro 4D**
+  (apoio público não reembolsável acima de 30% do valor patrimonial tributário do imóvel):
+  perdem a exclusão de 50% (contam a 100%) quando vendidas antes de decorridos 10 anos sobre
+  o ano/mês do apoio declarado (aproximação — a lei conta a partir da receção da obra/último
+  pagamento do apoio, quando posterior, campo que a aplicação não tem). Os coeficientes de
+  desvalorização da moeda são os da Portaria n.º 382/2025/1, de 11 de novembro (bens
+  alienados em 2025) — confirmados pelo utilizador. Ficam de fora deste cálculo (tratamento
+  próprio, ainda não implementado): linhas referenciadas no Quadro 4A (imóveis recuperados/
+  reabilitação — tributação autónoma), linhas referenciadas no Quadro 4C (alienação a
+  EGF/UGF — tributação autónoma) e linhas referenciadas no Quadro 4F (alienação ao Estado/RA
+  — isentas, corretamente excluídas do saldo). **Quadro 7** (cessão onerosa de posições
+  contratuais/direitos sobre bens imóveis e estruturas fiduciárias): ganho por linha = valor
+  de realização do direito - valor de aquisição do direito (sem despesas/encargos nem
+  correção monetária — não previstos para este quadro), com a mesma exclusão de 50% do
+  saldo positivo; ao contrário dos Quadros 6, 8, 9, 10, 11B, 13, 14 e 18, o Quadro 7 não tem
+  opção de tributação autónoma alternativa (não consta da lista do Quadro 15).
+
+  **Motor combinado dos restantes quadros "mobiliários"** (Quadros 6, 8, 9, 10, 11B, 13, 14
+  e 18), controlados por uma única opção de englobamento (Quadro 15): por omissão,
+  tributados à taxa especial de `taxaEspecialCategoriaE` (28%, partilhada com a Categoria E
+  por derivarem do mesmo art.º 72.º do CIRS), somando-se diretamente à coleta líquida; por
+  opção pelo englobamento, somam-se ao rendimento global. Quadro 6 (propriedade intelectual):
+  ganho - despesas, com a mesma exclusão de 50% do Quadro 4/7 (art.º 43.º, n.º 2, al. c)).
+  Quadro 8 (cessão de créditos/prestações) e Quadro 14 (outros incrementos patrimoniais):
+  saldo a 100%, sem exclusão. Quadro 9 (partes sociais/valores mobiliários): exclui as
+  linhas referenciadas nos sub-quadros 9B (neutralidade fiscal — sem tributação nesta
+  transmissão) e 9E (EGF/UGF — tributação autónoma própria, não implementada); às restantes,
+  quando o ganho da linha é positivo, aplica uma única exclusão — 50% se referenciada no
+  sub-quadro 9A (micro/pequena empresa não cotada, art.º 43.º, n.º 3) ou, senão, consoante o
+  prazo de detenção (10%/20%/30% para 2-5/5-8/8+ anos) se marcada como "valores mobiliários
+  admitidos à negociação/OIC abertos" (art.º 43.º, n.º 5) — aplicadas sempre, com ou sem
+  englobamento (n.º 6). Quadros 10 e 11B (OIC e OIC imobiliário alternativo): a exclusão já
+  vem embutida no próprio código do rendimento (G33-G35 e G42-G45), sem precisar de prazo de
+  detenção. Quadro 13 (derivados/warrants/certificados): soma o "rendimento líquido" de cada
+  linha diretamente, sem mais nenhuma dedução. Quadro 18 (criptoativos): isenção total do
+  ganho (e da perda) quando detidos há 365 dias ou mais (art.º 43.º, n.º 22) — calculada a
+  partir das datas de aquisição/realização de cada linha, não da simples colocação em 18A ou
+  18B; não se aplica às linhas do Quadro 18B (contraparte fora da UE/EEE sem convenção
+  aplicável — n.º 24), mesmo que detidos há mais tempo. Os Quadros 9 e 13 têm ainda um campo
+  "Paraíso fiscal" por linha (só de apoio ao cálculo, sem nome oficial confirmado): aplica a
+  taxa agravada de 35% em vez dos 28% gerais (art.º 72.º, n.º 18) quando não há englobamento.
+  Ficam de fora do cálculo: Quadro 4A/4C (imóveis reabilitados/EGF-UGF — tributação autónoma
+  com regras próprias ainda por confirmar), Quadro 9D (recapitalização — incentivo fiscal,
+  não um ajuste ao ganho), Quadro 11A (alienação de UP's em OIAI — sempre englobado, sem
+  exclusão, ainda não implementado), Quadro 12 (perda de residência — exit tax) e Quadro 19
+  (amortização de crédito à habitação em transmissão de terrenos, Lei n.º 56/2023).
 - Anexo H: Quadro 4 (rendimentos isentos), Quadro 5 (propriedade intelectual isenta),
   Quadro 6A (pensões de alimentos — dedução direta à coleta, art.º 83.º-A) e Quadro 6B
   (benefícios fiscais/deficiência — códigos 601 a 607 com cálculo próprio; código com

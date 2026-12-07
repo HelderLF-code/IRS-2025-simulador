@@ -232,6 +232,11 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const temCategoriaG = (categoriaG.detalhe || []).length > 0;
   const categoriaGQuadro07 = resultado.categoriaGQuadro07 || {};
   const temCategoriaGQuadro07 = (categoriaGQuadro07.detalhe || []).length > 0;
+  const categoriaGMobiliaria = resultado.categoriaGMobiliaria || {};
+  const rendimentoGMobiliaria = categoriaGMobiliaria.optaEnglobamento
+    ? categoriaGMobiliaria.rendimentoEnglobado
+    : categoriaGMobiliaria.rendimentoNormal + categoriaGMobiliaria.rendimentoParaisoFiscal;
+  const temCategoriaGMobiliaria = rendimentoGMobiliaria > 0.005;
 
   // Discriminação por origem (nota opcional em cada linha de rendimento) — só para
   // informação do cliente, não altera nenhum valor calculado.
@@ -309,6 +314,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
       : linha("Categoria E — rendimento sujeito a taxa especial (capitais)", categoriaE.rendimentoBrutoTaxasEspeciais)) : ""}
     ${temCategoriaG ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 4)", categoriaG.rendimentoTributavel) : ""}
     ${temCategoriaGQuadro07 ? linha("Categoria G — mais-valias tributáveis (50% do saldo, Anexo G Quadro 7)", categoriaGQuadro07.rendimentoTributavel) : ""}
+    ${temCategoriaGMobiliaria ? (categoriaGMobiliaria.optaEnglobamento
+      ? linha("Categoria G — mais-valias mobiliárias/criptoativos englobadas", rendimentoGMobiliaria)
+      : linha("Categoria G — mais-valias mobiliárias/criptoativos sujeitas a taxa especial", rendimentoGMobiliaria)) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
   ${notaExclusoesA}
@@ -345,6 +353,15 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   valor de aquisição do direito, do qual apenas 50% é tributado quando positivo (art.º 43.º, n.º 2, do
   CIRS).</p>` : ""}
   ${fraseG07}
+  ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento ? `<p class="nota">Mais-valias
+  mobiliárias e criptoativos (Anexo G, Quadros 6, 8, 9, 10, 11B, 13, 14 e 18): tributadas à parte, à
+  taxa especial de ${(categoriaGMobiliaria.taxaEspecial * 100).toFixed(0)}%${categoriaGMobiliaria.rendimentoParaisoFiscal > 0.005
+    ? ` (${formatarMoeda(categoriaGMobiliaria.rendimentoParaisoFiscal)} € à taxa agravada de
+  ${(categoriaGMobiliaria.taxaParaisoFiscal * 100).toFixed(0)}%, art.º 72.º, n.º 18, CIRS)` : ""},
+  somando-se diretamente à coleta líquida. Já refletem a exclusão de 50% para partes sociais de
+  micro/pequenas empresas e a exclusão por prazo de detenção para valores mobiliários admitidos à
+  negociação/OIC abertos (art.º 43.º, n.ºs 3 e 5), e a isenção total dos criptoativos detidos há 365
+  dias ou mais (n.º 22, exceto no Quadro 18B).</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
   <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta
@@ -363,6 +380,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaE && !categoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E)", categoriaE.coletaEspecial) : ""}
     ${resultado.categoriaA && resultado.categoriaA.coletaEspecialPensaoAlimentos > 0.005
       ? linha("Coleta especial — pensão de alimentos a 20% (Categoria A)", resultado.categoriaA.coletaEspecialPensaoAlimentos)
+      : ""}
+    ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento
+      ? linha("Coleta especial (Categoria G — mobiliárias/criptoativos)", categoriaGMobiliaria.coletaEspecial)
       : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
