@@ -201,6 +201,25 @@ function notaExclusoesCategoriaA(categoriaA) {
   return `<p class="nota">Além da dedução específica, o rendimento da Categoria A já reflete: ${itens.join("; ")}.</p>`;
 }
 
+// Equivalente, para a Categoria B, da nota acima: dedução das contribuições para a Segurança
+// Social que excedam 10% do bruto (art.º 31.º, n.º 2), redução de coeficientes no início de
+// atividade, ex-residentes, deficiência do titular e IRS Jovem (arts. 12.º-A, 12.º-B e
+// 56.º-A) — para que "bruto → após coeficiente" não pareça não bater certo com o rendimento
+// tributável final apresentado.
+function notaExclusoesCategoriaB(categoriaB) {
+  if (!categoriaB) return "";
+  const itens = [];
+  if (categoriaB.deducaoContribuicoes > 0.005) {
+    itens.push(`dedução de contribuições para a Segurança Social acima de 10% do bruto (art.º 31.º, n.º 2): ${formatarMoeda(categoriaB.deducaoContribuicoes)} €`);
+  }
+  if (categoriaB.exclusaoExResidente > 0.005) itens.push(`exclusão de 50% por ex-residente (art.º 12.º-A): ${formatarMoeda(categoriaB.exclusaoExResidente)} €`);
+  if (categoriaB.exclusaoDeficiencia > 0.005) itens.push(`exclusão por deficiência do titular (art.º 56.º-A): ${formatarMoeda(categoriaB.exclusaoDeficiencia)} €`);
+  if (categoriaB.isencaoIrsJovem > 0.005) itens.push(`isenção IRS Jovem (art.º 12.º-B): ${formatarMoeda(categoriaB.isencaoIrsJovem)} €`);
+
+  if (!itens.length) return "";
+  return `<p class="nota">O rendimento tributável da Categoria B já reflete: ${itens.join("; ")}.</p>`;
+}
+
 function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const nomeAno = agregado.ano;
   const sinalResultado = resultado.tipoResultado === "reembolso" ? "Reembolso estimado" : "Valor estimado a pagar";
@@ -228,6 +247,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const totalRealizacaoG07 = (n.anexoG07 || []).reduce((acc, l) => acc + (Number(l.valorRealizacao) || 0), 0);
 
   const notaExclusoesA = notaExclusoesCategoriaA(resultado.categoriaA);
+  const notaExclusoesB = notaExclusoesCategoriaB(resultado.categoriaB);
   const fraseA = fraseOrigem(resultado.rendimentoBrutoA, notasA,
     { descricao: "de rendimentos do trabalho dependente e de pensões (Categoria A)", preposicaoSingular: "pagos pela entidade" });
   const fraseB = fraseOrigem(resultado.rendimentoBrutoB, notasB,
@@ -294,6 +314,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${notaExclusoesA}
   ${fraseA}
   ${fraseB}
+  ${notaExclusoesB}
   ${temAcrescimo ? `<p class="nota">O acréscimo à Categoria B reflete a regra do regime simplificado: as despesas
   comprovadas (contribuições para a Segurança Social e despesas gerais do e-fatura) têm de atingir 15%
   dos rendimentos sujeitos a coeficiente reduzido; o que falta acresce ao rendimento tributável.</p>` : ""}

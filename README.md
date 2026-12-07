@@ -255,10 +255,33 @@ regenerar o `simulador-irs.html`.
   o ano) já é exportada no campo oficial do Quadro 4G do Anexo A (`AnexoAq04FT02`). O campo
   "Quotizações sindicais" da tabela do Anexo A já existia no esquema XML oficial
   (`AnexoAq04AT01SomaC05`) mas não estava ligado a nenhum campo da interface; passou a estar.
-  Categoria B em regime simplificado (coeficientes do art.º 31.º do CIRS, e o "acréscimo
-  ao rendimento" quando as despesas comprovadas não atingem 15% dos rendimentos sujeitos
-  a coeficiente reduzido — validado contra uma Demonstração de Liquidação real da AT),
-  quociente conjugal, escalões de IRS, dedução à coleta por dependente, dedução por
+  Categoria B em regime simplificado (coeficientes do art.º 31.º, n.º 1, do CIRS — corrigidos
+  nesta ronda os códigos 412/413/414/422, que não correspondiam ao texto em vigor da lei —, e
+  o "acréscimo ao rendimento" quando as despesas comprovadas não atingem 15% dos rendimentos
+  sujeitos a coeficiente reduzido — validado contra uma Demonstração de Liquidação real da
+  AT). A este mínimo de 15% aplica-se agora a mesma fórmula da dedução específica da
+  Categoria A (8,54×IAS ou, se superior, as contribuições obrigatórias para a Segurança
+  Social que não tenham já sido deduzidas pelo art.º 31.º, n.º 2 — antes era um valor fixo
+  à parte, que por coincidência tinha o mesmo valor numérico mas não a mesma fórmula).
+  Acrescenta-se a dedução do art.º 31.º, n.º 2: as contribuições para a Segurança Social que
+  excedam 10% do rendimento bruto sujeito a coeficiente 0,75/0,35 são deduzidas ao
+  rendimento líquido desse titular, até à sua concorrência. Inclui ainda, para quem está no
+  regime simplificado (secção "Regimes especiais do titular", no Anexo B): redução dos
+  coeficientes 0,75/0,35/0,10 em 50%/25% nos dois primeiros anos de início de atividade
+  (art.º 31.º, n.º 10); extensão à Categoria B da deficiência do titular (art.º 56.º-A) e do
+  IRS Jovem (art.º 12.º-B) já capturados no Anexo A — reutiliza-se o mesmo campo da pessoa,
+  indicando apenas a quem (sujeito passivo A ou B) pertence a atividade deste Anexo B; e uma
+  exclusão de 50% para ex-residentes (art.º 12.º-A), com um novo campo próprio deste anexo
+  (não há, no Anexo B, códigos equivalentes aos 410/411 do Anexo A para sinalizar isto). O
+  limite de 55×IAS do IRS Jovem é combinado entre a Categoria A e a Categoria B do mesmo
+  titular (é um único limite para as duas categorias, não um por categoria — art.º 12.º-B,
+  n.º 5) e repartido proporcionalmente entre as duas quando a soma das duas bases excede o
+  limite. Continua sem efeito no cálculo: a opção pelas regras da categoria A (Quadro 5/7 do
+  Anexo B — tributação com despesas reais em vez de coeficientes) e as mais-valias dos
+  Quadros 8 (afetação/alienação de imóveis afetos à atividade), 9 (reinvestimento) e 10
+  (partes sociais em regime de neutralidade fiscal) — os dados continuam a ser capturados e
+  exportados no XML, só não entram ainda na estimativa.
+  Quociente conjugal, escalões de IRS, dedução à coleta por dependente, dedução por
   pensões de alimentos e por benefícios/despesas de pessoas com deficiência — códigos 601
   (PPR), 602 (regimes complementares), 603 (Regime Público de Capitalização), 604-606
   (deficiência) e 607 (reabilitação urbana), com limites por idade nos códigos 601/602 —
@@ -270,9 +293,7 @@ regenerar o `simulador-irs.html`.
   titular optar por declarar despesas com pessoal/rendas de imóveis/outras despesas em
   alternativa ao e-fatura (Quadro 17C), só essas contam (não se somam ao e-fatura). Os
   restantes códigos do Quadro 6B do Anexo H (mecenato científico/social/cultural/
-  ambiental, donativos a igrejas, etc.) ficam registados no XML mas fora do cálculo — tal
-  como a opção pelas regras da categoria A no Anexo B (Quadro 5/7), cujos dados já são
-  capturados e exportados mas ainda não têm efeito na estimativa calculada.
+  ambiental, donativos a igrejas, etc.) ficam registados no XML mas fora do cálculo.
 - Exportação XML validada byte-a-byte contra 4 exemplos reais fornecidos (esqueleto vazio,
   sujeito passivo único, casal com tributação conjunta e dependente em guarda conjunta,
   e uma declaração completa com todos os anexos preenchidos).

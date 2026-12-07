@@ -80,13 +80,17 @@ const PARAMETROS_2025 = {
   // Coeficientes do regime simplificado (art.º 31.º do CIRS) por código de rendimento
   // do Anexo B. Cobre os códigos mais comuns — os que faltarem usam coeficienteOmissao
   // (1.00 = sem redução, resultado mais conservador/mais alto enquanto não confirmado).
+  // Confirmados contra o texto em vigor do art.º 31.º, n.º 1, do CIRS (al. a a f): 412 e
+  // 414 são "restantes rendimentos da categoria B" (al. f, 0,10); 413 são "subsídios não
+  // destinados à exploração" (al. e, 0,30); 422 é mineração de criptoativos (al. d, 0,95).
   coeficientesCategoriaB: {
     401: 0.15, 402: 0.15, 419: 0.15, 420: 0.15, 421: 0.15,
     415: 0.15, 416: 0.15, 417: 0.35,
     403: 0.75,
     404: 0.35,
-    405: 0.95, 406: 0.95, 408: 0.95, 410: 0.95, 411: 0.95,
-    412: 0.30,
+    405: 0.95, 406: 0.95, 408: 0.95, 410: 0.95, 411: 0.95, 422: 0.95,
+    412: 0.10, 414: 0.10,
+    413: 0.30,
     451: 0.15, 452: 0.15,
     454: 0.95,
     455: 0.30,
@@ -94,14 +98,23 @@ const PARAMETROS_2025 = {
     460: 0
   },
   coeficienteOmissao: 1.00,
-  // Regra do "acréscimo ao rendimento" (mínimo de despesas, regime simplificado): para os
-  // rendimentos sujeitos a estes coeficientes, as despesas comprovadas têm de atingir 15%
-  // desse rendimento; o que faltar acresce ao rendimento tributável.
+  // Regra do "acréscimo ao rendimento" (mínimo de despesas, regime simplificado, art.º
+  // 31.º, n.º 13, do CIRS): para os rendimentos sujeitos a estes coeficientes (atividades da
+  // tabela do art.º 151.º e outras prestações de serviços), as despesas comprovadas têm de
+  // atingir 15% desse rendimento; o que faltar acresce ao rendimento tributável.
   coeficientesComMinimoDespesas: [0.75, 0.35],
-  // Mínimo de despesas com contribuições para a Segurança Social consideradas para efeitos
-  // desta regra, mesmo sem nada declarado (replica o valor visto na Demonstração de
-  // Liquidação da AT, que coincide com o mínimo da dedução específica da categoria A).
-  minimoContribuicoesCategoriaB: 4462.15,
+  // Art.º 31.º, n.º 10, do CIRS: estes coeficientes (os mesmos sujeitos à regra do mínimo de
+  // despesas, mais os "restantes rendimentos" da al. f) são reduzidos em 50%/25% nos dois
+  // primeiros períodos de tributação de início de atividade, desde que o titular não tenha
+  // nesses períodos rendimentos de Categoria A ou H.
+  coeficientesReduziveisInicioAtividade: [0.75, 0.35, 0.10],
+  // Art.º 31.º, n.º 2, do CIRS: contribuições obrigatórias para a Segurança Social conexas
+  // com a atividade, na parte que exceda este limite (percentagem do bruto sujeito aos
+  // coeficientes do mínimo de despesas), dedutíveis até à concorrência do rendimento líquido
+  // já obtido com esses coeficientes.
+  deducaoContribuicoesCategoriaB: {
+    limitePercentualBruto: 0.10
+  },
   // Taxa especial aplicada aos rendimentos de capitais do Anexo E — Quadro 4A (art.º 72.º
   // do CIRS) quando NÃO se opta pelo englobamento — 28% é a taxa mais comum para
   // rendimentos de capitais (mesma taxa liberatória "padrão" do art.º 71.º), mas o art.º

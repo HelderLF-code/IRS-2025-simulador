@@ -67,9 +67,15 @@
   // Apura o rendimento tributável e a dedução específica de um titular (A, B, ou os
   // dependentes com rendimentos próprios — "D1", que não têm direito a deficiência/IRS
   // Jovem, regimes pessoais do sujeito passivo). `regime` traz as opções desse titular:
-  // { deficiencia, irsJovemOpta, irsJovemAno }.
-  function processarCategoriaATitular(dados, regime, parametros) {
+  // { deficiencia, irsJovemOpta, irsJovemAno }. `baseIrsJovemExterna` é o rendimento
+  // tributável de Categoria B do mesmo titular (antes da isenção IRS Jovem) — o limite de
+  // 55×IAS do art.º 12.º-B é um único limite combinado para as categorias A e B desse
+  // titular (não um limite por categoria), por isso a isenção é calculada sobre a soma das
+  // duas bases e depois repartida proporcionalmente; `isencaoIrsJovemExterna`, no resultado,
+  // é a parte que cabe à Categoria B e deve ser subtraída lá pelo chamador.
+  function processarCategoriaATitular(dados, regime, parametros, baseIrsJovemExterna) {
     const r = regime || {};
+    const baseExterna = baseIrsJovemExterna || 0;
 
     const exclusaoExResidente = Math.min(
       dados.exResidente410411 * parametros.exResidentesCategoriaA.percentagemExcluida,
@@ -88,11 +94,17 @@
     }
 
     let isencaoIrsJovem = 0;
+    let isencaoIrsJovemExterna = 0;
     if (r.irsJovemOpta && r.irsJovemAno) {
       const percentagem = percentagemIsencaoIrsJovem(r.irsJovemAno, parametros);
       if (percentagem > 0) {
         const limite = parametros.irsJovem2025.limiteIAS * parametros.IAS;
-        isencaoIrsJovem = Math.min(tributavel * percentagem, limite);
+        const baseCombinada = tributavel + baseExterna;
+        const isencaoCombinada = Math.min(baseCombinada * percentagem, limite);
+        if (baseCombinada > 0) {
+          isencaoIrsJovem = isencaoCombinada * (tributavel / baseCombinada);
+          isencaoIrsJovemExterna = isencaoCombinada - isencaoIrsJovem;
+        }
         tributavel -= isencaoIrsJovem;
       }
     }
@@ -105,20 +117,23 @@
 
     const liquido = Math.max(0, tributavel - deducaoEspecifica);
 
-    return { bruto: brutoTotal, tributavel, exclusaoExResidente, exclusaoDeficiencia, isencaoIrsJovem, deducaoEspecifica, liquido, retencoes: dados.retencoes };
+    return { bruto: brutoTotal, tributavel, exclusaoExResidente, exclusaoDeficiencia, isencaoIrsJovem, isencaoIrsJovemExterna, deducaoEspecifica, liquido, retencoes: dados.retencoes };
   }
 
   // Apura a Categoria A do agregado: para cada titular (A, B, D1) aplica as exclusões por
   // código e os regimes pessoais (deficiência, IRS Jovem — `regimesEspeciais.A`/`.B`), soma
   // a dedução específica própria de cada um (art.º 25.º, "por cada titular"), e trata a
   // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
-  // houver opção pelo englobamento.
-  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros) {
+  // houver opção pelo englobamento. `irsJovemAnexoB` (opcional) identifica qual titular
+  // (A/B) é dono do Anexo B e o seu rendimento tributável pré-isenção, para combinar com o
+  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`.
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB) {
     const re = regimesEspeciais || {};
     const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
+    const extB = irsJovemAnexoB || {};
 
-    const A = processarCategoriaATitular(porTitular.A, re.A, parametros);
-    const B = processarCategoriaATitular(porTitular.B, re.B, parametros);
+    const A = processarCategoriaATitular(porTitular.A, re.A, parametros, extB.titular === "A" ? extB.baseIrsJovemExterna : 0);
+    const B = processarCategoriaATitular(porTitular.B, re.B, parametros, extB.titular === "B" ? extB.baseIrsJovemExterna : 0);
     const D1 = processarCategoriaATitular(porTitular.D1, null, parametros);
 
     const rendimentoLiquido = A.liquido + B.liquido + D1.liquido;
@@ -154,37 +169,61 @@
 
   // Regime simplificado (art.º 31.º do CIRS): aplica o coeficiente de cada código de
   // rendimento ao respetivo valor bruto para obter o rendimento tributável da Categoria B.
+  // `regimesEspeciais` são os mesmos `anexoA.regimesEspeciais.A`/`.B` do titular (a
+  // deficiência e o IRS Jovem são atributos da pessoa, não da categoria — reutilizam-se os
+  // dados já capturados no separador do Anexo A). `anexoB.regimesEspeciais` traz as opções
+  // próprias deste anexo: `titular` ("A"/"B", a quem pertence esta atividade),
+  // `inicioAtividadeAno` (1/2) e `exResidente`.
   //
-  // Inclui a regra do "acréscimo ao rendimento" (mínimo de despesas, art.º 31.º n.ºs 2 e
-  // 13 do CIRS): para os rendimentos sujeitos aos coeficientes 0,75 e 0,35, as despesas
-  // comprovadas têm de atingir 15% desses rendimentos; se ficarem abaixo desse mínimo, a
-  // diferença acresce ao rendimento tributável — replica a secção "Verificação das
-  // despesas da categoria B" da Demonstração de Liquidação da AT.
+  // Reduz os coeficientes das al. b)/c)/f) do n.º 1 em 50%/25% nos dois primeiros anos de
+  // início de atividade (n.º 10). Aplica a dedução das contribuições para a Segurança
+  // Social que excedam 10% do bruto dos códigos com coeficiente 0,75/0,35, até à
+  // concorrência do rendimento líquido desses códigos (n.º 2). Inclui a regra do
+  // "acréscimo ao rendimento" (mínimo de despesas, n.º 13): para esses mesmos códigos, a
+  // soma de "8,54×IAS ou, se superior, as contribuições SS não deduzidas pelo n.º 2" com as
+  // despesas de pessoal/rendas/outras/importações tem de atingir 15% do bruto; o que faltar
+  // acresce ao rendimento tributável — replica a secção "Verificação das despesas da
+  // categoria B" da Demonstração de Liquidação da AT.
   //
   // As despesas comprovadas somam: contribuições para a Segurança Social conexas com a
-  // atividade + importações/aquisições intracomunitárias relacionadas (Anexo B, Quadro
-  // 17A, campos 17001/17002) e, por regra, as despesas gerais e familiares comunicadas à
+  // atividade (campo 17001) + importações/aquisições intracomunitárias relacionadas (Anexo
+  // B, Quadro 17A, campo 17002) e, por regra, as despesas gerais e familiares comunicadas à
   // AT via e-fatura — a não ser que o titular tenha optado (Quadro 17C) por declarar em
   // alternativa as despesas com pessoal/rendas de imóveis/outras despesas relacionadas
   // com a atividade, caso em que só essas contam (não se somam ao e-fatura).
   //
-  // Não cobre ainda a opção pelas regras da categoria A (Quadro 7A).
-  function calcularRendimentoCategoriaB(anexoB, despesasEFaturaTotal, parametros) {
+  // Devolve `tributavelPreJovem` (depois do ex-residente/deficiência, antes do IRS Jovem) —
+  // a isenção do art.º 12.º-B é aplicada depois, em `calcularEstimativa`, porque o limite de
+  // 55×IAS é combinado com a Categoria A do mesmo titular (ver `processarCategoriaATitular`).
+  //
+  // Não cobre ainda a opção pelas regras da categoria A (Quadro 7A) nem as mais-valias dos
+  // Quadros 8/9/10.
+  function calcularRendimentoCategoriaB(anexoB, despesasEFaturaTotal, regimesEspeciais, parametros) {
     const rendimentos = (anexoB && anexoB.rendimentosBrutos) || [];
     const coeficientes = parametros.coeficientesCategoriaB || {};
     const coeficienteOmissao = parametros.coeficienteOmissao ?? 1;
     const coeficientesComMinimoDespesas = parametros.coeficientesComMinimoDespesas || [];
+    const coeficientesReduziveis = parametros.coeficientesReduziveisInicioAtividade || [];
+
+    const rb = (anexoB && anexoB.regimesEspeciais) || {};
+    const titular = rb.titular === "B" ? "B" : "A";
+    const regimeTitular = (regimesEspeciais && regimesEspeciais[titular]) || {};
+    const anoInicio = Number(rb.inicioAtividadeAno) || 0;
+    const reducaoInicio = anoInicio === 1 ? 0.50 : anoInicio === 2 ? 0.25 : 0;
 
     const rendimentoBruto = rendimentos.reduce((acc, r) => acc + (Number(r.valor) || 0), 0);
 
     let rendimentoTributavelBase = 0;
-    let rendimentoRelevanteMinimo = 0;
+    let brutoMinimoDespesas = 0;
+    let liquidoMinimoDespesas = 0;
     rendimentos.forEach(r => {
-      const coef = coeficientes[Number(r.codigo)] ?? coeficienteOmissao;
+      const coefBase = coeficientes[Number(r.codigo)] ?? coeficienteOmissao;
+      const coef = reducaoInicio > 0 && coeficientesReduziveis.includes(coefBase) ? coefBase * (1 - reducaoInicio) : coefBase;
       const valor = Number(r.valor) || 0;
       rendimentoTributavelBase += valor * coef;
-      if (coeficientesComMinimoDespesas.includes(coef)) {
-        rendimentoRelevanteMinimo += valor;
+      if (coeficientesComMinimoDespesas.includes(coefBase)) {
+        brutoMinimoDespesas += valor;
+        liquidoMinimoDespesas += valor * coef;
       }
     });
 
@@ -195,21 +234,53 @@
       ? (Number(q17.despesasPessoal) || 0) + (Number(q17.rendasImoveis) || 0) +
         (Number(q17.outrasDespesasParcial) || 0) + (Number(q17.outrasDespesasTotal) || 0)
       : Number(despesasEFaturaTotal || 0);
-    const despesasDeclaradas = contribuicoesSS + importacoes + despesasBase;
-    const despesasCalculadas = Math.max(despesasDeclaradas, parametros.minimoContribuicoesCategoriaB || 0);
-    const valorMinimoDespesas = rendimentoRelevanteMinimo * 0.15;
+
+    // Art.º 31.º, n.º 2: contribuições SS que excedam 10% do bruto dos códigos 0,75/0,35,
+    // dedutíveis até à concorrência do rendimento líquido desses códigos.
+    const limiteN2 = brutoMinimoDespesas * (parametros.deducaoContribuicoesCategoriaB?.limitePercentualBruto ?? 0.10);
+    const deducaoContribuicoes = Math.min(Math.max(0, contribuicoesSS - limiteN2), Math.max(0, liquidoMinimoDespesas));
+    const contribuicoesRestantes = contribuicoesSS - deducaoContribuicoes;
+
+    const baseMinima = parametros.deducaoEspecificaCategoriaA.coeficienteIAS * parametros.IAS;
+    const despesasCalculadas = Math.max(baseMinima, contribuicoesRestantes) + importacoes + despesasBase;
+    const valorMinimoDespesas = brutoMinimoDespesas * 0.15;
     const acrescimoAoRendimento = Math.max(0, valorMinimoDespesas - despesasCalculadas);
 
-    const rendimentoTributavel = rendimentoTributavelBase + acrescimoAoRendimento;
+    let tributavel = rendimentoTributavelBase - deducaoContribuicoes + acrescimoAoRendimento;
+
+    let exclusaoExResidente = 0;
+    if (rb.exResidente) {
+      exclusaoExResidente = Math.min(
+        tributavel * parametros.exResidentesCategoriaA.percentagemExcluida,
+        parametros.exResidentesCategoriaA.limiteExclusao
+      );
+      tributavel -= exclusaoExResidente;
+    }
+
+    let exclusaoDeficiencia = 0;
+    if (regimeTitular.deficiencia) {
+      exclusaoDeficiencia = Math.min(
+        tributavel * (1 - parametros.art56ADeficiencia.percentagemConsiderada),
+        parametros.art56ADeficiencia.exclusaoMaxima
+      );
+      tributavel -= exclusaoDeficiencia;
+    }
+
+    const tributavelPreJovem = Math.max(0, tributavel);
 
     const ret = (anexoB && anexoB.retencoes) || {};
     return {
+      titular,
+      regimeTitular,
       rendimentoBruto,
       rendimentoTributavelBase,
+      deducaoContribuicoes,
       despesasCalculadas,
       valorMinimoDespesas,
       acrescimoAoRendimento,
-      rendimentoTributavel,
+      exclusaoExResidente,
+      exclusaoDeficiencia,
+      tributavelPreJovem,
       retencoes: Number(ret.retencoesFonte) || 0,
       pagamentosPorConta: Number(ret.pagamentosPorConta) || 0
     };
@@ -482,10 +553,17 @@
 
   function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
-    const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
-    const categoriaB = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, parametros);
+    const categoriaBPreJovem = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, anexoA.regimesEspeciais, parametros);
+    const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros,
+      { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem });
+    const isencaoIrsJovemB = (categoriaA.porTitular[categoriaBPreJovem.titular] || {}).isencaoIrsJovemExterna || 0;
+    const categoriaB = {
+      ...categoriaBPreJovem,
+      isencaoIrsJovem: isencaoIrsJovemB,
+      rendimentoTributavel: Math.max(0, categoriaBPreJovem.tributavelPreJovem - isencaoIrsJovemB)
+    };
     const categoriaE = calcularRendimentoCategoriaE(anexoE, parametros);
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
@@ -538,6 +616,7 @@
       despesasCalculadasB: categoriaB.despesasCalculadas,
       valorMinimoDespesasB: categoriaB.valorMinimoDespesas,
       rendimentoTributavelB: categoriaB.rendimentoTributavel,
+      categoriaB,
       categoriaE,
       categoriaG,
       categoriaGQuadro07,
