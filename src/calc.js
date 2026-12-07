@@ -348,6 +348,19 @@
     return { porLinha, totalDeducao, naoCalculados };
   }
 
+  // Anexo H, Quadro 5 (propriedade intelectual isenta parcialmente, art.º 58.º do EBF):
+  // rendimentos de propriedade literária, artística e científica auferidos pelo titular
+  // originário residente só contam por 50% do valor no englobamento — a exclusão (a outra
+  // metade) tem um teto de €10.000. Reduz diretamente o rendimento global (o valor bruto
+  // já está incluído noutro lado da declaração — por exemplo, Anexo B, código 406).
+  function calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros) {
+    const cfg = parametros.propriedadeIntelectualEBF || {};
+    const linhas = (anexoH && anexoH.propriedadeIntelectual) || [];
+    const somaMontante = linhas.reduce((acc, l) => acc + (Number(l.montante) || 0), 0);
+    const exclusao = Math.min(somaMontante * (cfg.percentagemExcluida ?? 0.50), cfg.limiteExclusao ?? Infinity);
+    return { somaMontante, exclusao };
+  }
+
   // Categoria E (rendimentos de capitais, Anexo E): sem opção pelo englobamento, os
   // rendimentos do Quadro 4A (taxas especiais, art.º 72.º, n.º 1, al. d), CIRS) são
   // tributados à taxa especial de 28% — ou, nas linhas assinaladas como de um território com
@@ -800,6 +813,7 @@
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
+    const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
 
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
     // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
@@ -810,9 +824,12 @@
     // Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G) entra sempre por englobamento,
     // já com a exclusão de 50% aplicada; a parte "mobiliária" (Quadros 6/8/9/10/11B/13/14/18)
     // só entra aqui quando se opta pelo englobamento do Quadro 15 (senão é tributada à parte,
-    // na coleta especial abaixo, tal como a Categoria E).
-    const rendimentoGlobal = categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
-      categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado;
+    // na coleta especial abaixo, tal como a Categoria E). A exclusão de propriedade
+    // intelectual (Anexo H, Quadro 5, art.º 58.º EBF) reduz diretamente este total, por já
+    // estar incluída, em bruto, noutra categoria da declaração.
+    const rendimentoGlobal = Math.max(0, categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
+      categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado -
+      exclusaoPropIntelectualH.exclusao);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
@@ -857,6 +874,7 @@
       categoriaG,
       categoriaGQuadro07,
       categoriaGMobiliaria,
+      exclusaoPropIntelectualH,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -889,6 +907,7 @@
     calcularDeducoesArt78,
     calcularDeducaoPensoesAlimentos,
     calcularDeducaoBeneficiosDeficiencia,
+    calcularExclusaoPropriedadeIntelectualAnexoH,
     aplicarEscaloes,
     deducaoPorDependentes,
     calcularEstimativa

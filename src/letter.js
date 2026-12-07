@@ -237,6 +237,8 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ? categoriaGMobiliaria.rendimentoEnglobado
     : categoriaGMobiliaria.rendimentoNormal + categoriaGMobiliaria.rendimentoParaisoFiscal;
   const temCategoriaGMobiliaria = rendimentoGMobiliaria > 0.005;
+  const exclusaoPropIntelectualH = resultado.exclusaoPropIntelectualH || {};
+  const temExclusaoPropIntelectualH = exclusaoPropIntelectualH.exclusao > 0.005;
 
   // Discriminação por origem (nota opcional em cada linha de rendimento) — só para
   // informação do cliente, não altera nenhum valor calculado.
@@ -362,6 +364,9 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   micro/pequenas empresas e a exclusão por prazo de detenção para valores mobiliários admitidos à
   negociação/OIC abertos (art.º 43.º, n.ºs 3 e 5), e a isenção total dos criptoativos detidos há 365
   dias ou mais (n.º 22, exceto no Quadro 18B).</p>` : ""}
+  ${temExclusaoPropIntelectualH ? `<p class="nota">O rendimento global já reflete uma exclusão de
+  ${formatarMoeda(exclusaoPropIntelectualH.exclusao)} € de propriedade intelectual (Anexo H, Quadro 5),
+  que só conta por 50% no englobamento, com teto de 10.000,00 € (art.º 58.º do EBF).</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
   <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta

@@ -219,6 +219,13 @@ const PARAMETROS_2025 = {
     606: { label: "Despesas de educação e reabilitação (pessoas com deficiência)", taxa: 0.30, limite: null },
     607: { label: "Encargos com reabilitação urbana", taxa: 0.30, limite: 500 }
   },
+  // Art.º 58.º do EBF (Anexo H, Quadro 5): rendimentos de propriedade literária, artística e
+  // científica auferidos pelo autor/titular originário só contam por 50% do valor no
+  // englobamento, com a importância excluída (a outra metade) limitada a este teto.
+  propriedadeIntelectualEBF: {
+    percentagemExcluida: 0.50,
+    limiteExclusao: 10000
+  },
   // Coeficientes de desvalorização da moeda a aplicar aos bens e direitos alienados durante
   // o ano de 2025 (Portaria n.º 382/2025/1, de 11 de novembro — art.ºs 47.º do CIRC e 50.º
   // do CIRS). Usados na correção monetária do valor de aquisição de imóveis (Anexo G,

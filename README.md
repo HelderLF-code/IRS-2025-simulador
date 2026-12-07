@@ -165,11 +165,18 @@ regenerar o `simulador-irs.html`.
   não um ajuste ao ganho), Quadro 11A (alienação de UP's em OIAI — sempre englobado, sem
   exclusão, ainda não implementado), Quadro 12 (perda de residência — exit tax) e Quadro 19
   (amortização de crédito à habitação em transmissão de terrenos, Lei n.º 56/2023).
-- Anexo H: Quadro 4 (rendimentos isentos), Quadro 5 (propriedade intelectual isenta),
-  Quadro 6A (pensões de alimentos — dedução direta à coleta, art.º 83.º-A) e Quadro 6B
-  (benefícios fiscais/deficiência — códigos 601 a 607 com cálculo próprio; código com
-  campo de código dá sugestões via lista de autocompletar). Quadro 6C (opção de declarar
-  despesas em alternativa às comunicadas à AT) e Quadros 7-10 ainda sem interface própria.
+- Anexo H: Quadro 4 (rendimentos isentos — só capturado/exportado, sem efeito no cálculo:
+  junta 15 códigos muito díspares — diplomatas, NATO, missões humanitárias, ex-residentes de
+  um regime antigo, prémios de produtividade, etc. —, cada um com base legal própria no EBF;
+  alguns exigiriam "isenção com progressividade", art.º 22.º, n.º 4, do CIRS, mas não foi
+  confirmado caso a caso quais), Quadro 5 (propriedade intelectual isenta — **implementado**:
+  art.º 58.º do EBF, o montante só conta por 50% no englobamento, com a exclusão limitada a
+  €10.000, reduzindo diretamente o rendimento global — o valor bruto já deve estar declarado
+  noutra categoria, ex: Anexo B, código 406), Quadro 6A (pensões de alimentos — dedução
+  direta à coleta, art.º 83.º-A) e Quadro 6B (benefícios fiscais/deficiência — códigos 601 a
+  607 com cálculo próprio; código com campo de código dá sugestões via lista de
+  autocompletar). Quadro 6C (opção de declarar despesas em alternativa às comunicadas à AT) e
+  Quadros 7-10 ainda sem interface própria.
 - Anexo J (rendimentos obtidos no estrangeiro): Quadro 3A (identificação do titular do
   rendimento e nacionalidades) e Quadro 4 completo (trabalho dependente, Categoria A) — 4A
   (códigos A01/A02/A03, com país da fonte, rendimento bruto, contribuições para regimes de
