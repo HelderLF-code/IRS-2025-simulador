@@ -431,7 +431,7 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 
 <details class="quadro" open><summary>Dependentes <small class="hint">(opcional)</small></summary>
 <div class="tabela-scroll"><table id="tabelaDependentes">
-  <thead><tr><th>NIF</th><th>Nome (carta)</th><th>Deficiência (grau %)</th><th>Guarda conjunta?</th><th>Resp. parental</th><th>NIF progenitor</th><th>Integra agregado?</th><th>Partilha despesas</th><th>Residência alternada?</th><th></th></tr></thead>
+  <thead><tr><th>NIF</th><th>Nome (carta)</th><th>Idade em 31/12 (cálculo)</th><th>Deficiência (grau %)</th><th>Guarda conjunta?</th><th>Resp. parental</th><th>NIF progenitor</th><th>Integra agregado?</th><th>Partilha despesas</th><th>Residência alternada?</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -2518,11 +2518,13 @@ indicares, assume-se o escalão mais baixo.</small></p>
 <script>
 // Parâmetros fiscais (escalões, deduções, IAS) para os rendimentos de 2025.
 //
-// *** VALORES A VALIDAR antes de qualquer uso com clientes reais ***
-// Estes números refletem a melhor estimativa disponível, mas devem ser confirmados
-// contra a Tabela de Retenção / OE2025 / Portal das Finanças antes de qualquer
-// estimativa ser entregue a um cliente. Só é preciso editar os números abaixo —
-// não é preciso mexer no resto do ficheiro.
+// Escalões de IRS (art.º 68.º, n.º 1, coluna "Normal (A)"), IAS e deduções dos
+// descendentes/ascendentes (art.º 78.º-A) confirmados contra a redação do CIRS em vigor a
+// 2025-12-31 (Lei n.º 55-A/2025, de 22 de julho, alterou os escalões a partir dos
+// rendimentos de 2025) e a Portaria n.º 6-B/2025/1 (IAS). Os restantes valores (coeficientes
+// do regime simplificado, taxas especiais, limites de deduções por despesas, etc.) mantêm a
+// proveniência documentada em cada bloco abaixo; os assinalados "a confirmar" continuam por
+// validar antes de uso com clientes reais.
 //
 // Ficheiro carregado como <script> normal (não módulo) para poder ser aberto
 // diretamente com duplo-clique, sem servidor. Expõe-se em window.PARAMETROS_2025.
@@ -2532,15 +2534,21 @@ indicares, assume-se o escalão mais baixo.</small></p>
 const PARAMETROS_2025 = {
   ano: 2025,
   IAS: 522.50,
+  // Art.º 68.º, n.º 1, do CIRS, coluna "Normal (A)" — redação em vigor desde 2025-07-23
+  // (Lei n.º 55-A/2025), aplicável aos rendimentos do ano de 2025. A coluna "Média (B)" da
+  // tabela oficial não é um conjunto de taxas adicional: é só o resultado acumulado de
+  // aplicar estas taxas normais progressivamente (conferido: taxa média ao limite de cada
+  // escalão = coleta acumulada até esse limite ÷ esse limite) — por isso basta esta tabela
+  // de taxas marginais para reproduzir a fórmula do art.º 68.º, n.º 2.
   escaloesIRS: [
-    { ate: 8059,  taxa: 0.13  },
-    { ate: 12160, taxa: 0.165 },
-    { ate: 17233, taxa: 0.22  },
-    { ate: 22306, taxa: 0.25  },
-    { ate: 28400, taxa: 0.32  },
-    { ate: 41629, taxa: 0.355 },
-    { ate: 44987, taxa: 0.435 },
-    { ate: 83696, taxa: 0.45  },
+    { ate: 8059,  taxa: 0.125 },
+    { ate: 12160, taxa: 0.16  },
+    { ate: 17233, taxa: 0.215 },
+    { ate: 22306, taxa: 0.244 },
+    { ate: 28400, taxa: 0.314 },
+    { ate: 41629, taxa: 0.349 },
+    { ate: 44987, taxa: 0.431 },
+    { ate: 83696, taxa: 0.446 },
     { ate: null,  taxa: 0.48  }
   ],
   // Art.º 25.º, n.º 1, al. a) e n.º 2, do CIRS: 8,54×IAS (= 4462,15€ em 2025), ou as
@@ -2585,15 +2593,46 @@ const PARAMETROS_2025 = {
   // Pensões de alimentos recebidas (Anexo A, código 405): tributação autónoma a 20%
   // (art.º 72.º, n.º 9, CIRS), salvo opção pelo englobamento (n.º 13 do mesmo artigo).
   taxaEspecialPensoesAlimentos: 0.20,
-  deducoesColeta: {
-    porDependente1: 600,
-    porDependenteAdicional: 750,
-    porDependenteAte3Anos: 300,
-    porAscendente: 635
+  // Art.º 78.º-A do CIRS (dedução à coleta por dependentes): 600 € fixos por dependente
+  // (al. a), ou 300 € quando há responsabilidade parental conjunta com residência alternada
+  // (al. b) — aplicado em cada declaração, sem replicar a divisão a 50% entre as duas
+  // declarações do art.º 78.º, n.ºs 9 a 12, que esta aplicação não modela (depende de dados
+  // da OUTRA declaração do progenitor, que não são verificáveis aqui). A estes montantes
+  // somam-se majorações por idade do dependente em 31/12 (n.ºs 2/3, não cumuláveis entre si,
+  // n.º 4): +126 €/+63 € se até aos 3 anos; ou, a partir do 2.º dependente por ordem de idade
+  // (do mais velho para o mais novo — "independentemente da idade do primeiro dependente"),
+  // +300 €/+150 € se até aos 6 anos (sempre o valor mais alto quando ambas se aplicam). Sem
+  // idade indicada, não se aplica majoração (resultado mais conservador).
+  deducaoDependentes: {
+    base: 600,
+    baseResidenciaAlternada: 300,
+    majoracaoAte3Anos: 126,
+    majoracaoAte3AnosResidenciaAlternada: 63,
+    majoracaoSegundoEmDianteAte6Anos: 300,
+    majoracaoSegundoEmDianteAte6AnosResidenciaAlternada: 150
   },
+  // Art.º 78.º-A, n.º 1, al. c): dedução por ascendente — não modelada nesta aplicação (sem
+  // captura de ascendentes/colaterais, Quadro 7 do Rosto); mantido só por referência.
+  deducaoAscendente: { base: 525, majoracaoAscendenteUnico: 110 },
   quocienteConjugal: {
     divisorCasadosConjunta: 2,
     divisorOutros: 1
+  },
+  // Art.º 69.º (casados/unidos de facto) e art.º 68.º, n.º 4 (demais sujeitos passivos):
+  // o divisor do quociente familiar não é só 1 ou 2 — soma-se 0,3 (tributação conjunta ou
+  // sujeito passivo não casado/unido de facto) ou 0,15 (casados/unidos de facto em
+  // tributação separada) por cada dependente/ascendente do agregado. Art.º 69.º, n.º 5: a
+  // redução de coleta daí resultante (só a parcela do dependente, não a do divisor base 1/2)
+  // tem um limite por agregado, consoante o número de dependentes (1/2/3 ou mais) — usa-se
+  // sempre o limite de "tributação separada", mais baixo que o de "família monoparental"
+  // (não modelada nesta aplicação, por depender de um estatuto que esta aplicação não
+  // captura; resultado mais conservador, nunca sobrestima o benefício).
+  quocienteFamiliar: {
+    fatorConjunta: 0.3,
+    fatorSeparadaCasado: 0.15,
+    fatorSeparadaSemConjuge: 0.3,
+    limiteReducaoSeparada: [300, 625, 1000],
+    limiteReducaoConjunta: [600, 1250, 2000]
   },
   // Coeficientes do regime simplificado (art.º 31.º do CIRS) por código de rendimento
   // do Anexo B. Cobre os códigos mais comuns — os que faltarem usam coeficienteOmissao
@@ -3898,6 +3937,40 @@ if (typeof module !== "undefined" && module.exports) {
     return { taxaMedia, coletaBruta: taxaMedia * rendimentoColetavel };
   }
 
+  // Quociente familiar (art.º 69.º e art.º 68.º, n.º 4, do CIRS): o divisor usado nos
+  // escalões não é só 1 ou 2 — soma-se um fator por cada dependente/ascendente do agregado
+  // (0,3 em tributação conjunta ou sujeito passivo não casado/unido de facto; 0,15 quando
+  // casados/unidos de facto optam pela tributação separada), com um limite à redução de
+  // coleta daí resultante (art.º 69.º, n.º 5 — ver nota em `quocienteFamiliar` nos
+  // parâmetros). Calcula-se a coleta com e sem essa parcela do divisor (mantendo a eventual
+  // isenção com progressividade do Anexo L em ambas, pela mesma `rendimentoIsento`), e
+  // capa-se a diferença entre as duas ao limite aplicável.
+  function calcularQuocienteFamiliar(rendimentoColetavel, rendimentoIsento, agregado, numDependentes, parametros) {
+    const cfg = parametros.quocienteFamiliar;
+    const divisorBase = agregado.tributacaoConjunta
+      ? parametros.quocienteConjugal.divisorCasadosConjunta
+      : parametros.quocienteConjugal.divisorOutros;
+    const fator = agregado.tributacaoConjunta
+      ? cfg.fatorConjunta
+      : (agregado.nifB ? cfg.fatorSeparadaCasado : cfg.fatorSeparadaSemConjuge);
+    const divisorTotal = divisorBase + fator * numDependentes;
+
+    const semDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorBase, parametros.escaloesIRS);
+    if (numDependentes <= 0) {
+      return { divisorBase, divisorTotal: divisorBase, reducaoBruta: 0, limite: 0, reducaoLimitada: 0,
+        coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
+    }
+    const comDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorTotal, parametros.escaloesIRS);
+
+    const reducaoBruta = Math.max(0, semDependentes.coletaBruta - comDependentes.coletaBruta);
+    const limites = agregado.tributacaoConjunta ? cfg.limiteReducaoConjunta : cfg.limiteReducaoSeparada;
+    const limite = limites[Math.min(numDependentes, limites.length) - 1];
+    const reducaoLimitada = Math.min(reducaoBruta, limite);
+
+    return { divisorBase, divisorTotal, reducaoBruta, limite, reducaoLimitada,
+      coletaBruta: semDependentes.coletaBruta - reducaoLimitada, taxaMedia: comDependentes.taxaMedia };
+  }
+
   // Anexo L — IFICI (art.º 58.º-A do EBF): taxa especial de 20% sobre o rendimento líquido das
   // Categorias A e B auferido no âmbito da atividade qualificada, com opção pelo englobamento
   // (Quadro 7). Os Quadros 4A/4B do Anexo L são um cruzamento informativo — os montantes já
@@ -3956,15 +4029,31 @@ if (typeof module !== "undefined" && module.exports) {
     return { titularMatch, isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
   }
 
+  // Art.º 78.º-A do CIRS — ver nota em `deducaoDependentes` nos parâmetros. Ordena-se por
+  // idade (do mais velho para o mais novo, desconhecida tratada como "mais velho" para não
+  // sobrestimar a majoração): o primeiro dependente nessa ordem só pode ter a majoração por
+  // idade até 3 anos (n.º 2); a partir do segundo, usa-se a maior entre essa e a majoração
+  // por idade até 6 anos (n.º 3) — nunca as duas somadas (n.º 4).
   function deducaoPorDependentes(dependentes, parametros) {
-    return dependentes.reduce((total, dep, idx) => {
-      let valor = idx === 0
-        ? parametros.deducoesColeta.porDependente1
-        : parametros.deducoesColeta.porDependenteAdicional;
-      if (dep.idadeAte3Anos) {
-        valor += parametros.deducoesColeta.porDependenteAte3Anos;
+    const cfg = parametros.deducaoDependentes;
+    const ordenados = [...dependentes].sort((a, b) => {
+      const idadeA = Number.isFinite(a.idadeEm31Dezembro) ? a.idadeEm31Dezembro : Infinity;
+      const idadeB = Number.isFinite(b.idadeEm31Dezembro) ? b.idadeEm31Dezembro : Infinity;
+      return idadeB - idadeA;
+    });
+    return ordenados.reduce((total, dep, idx) => {
+      const residenciaAlternada = !!(dep.guardaConjunta && dep.residenciaAlternada);
+      const idade = Number.isFinite(dep.idadeEm31Dezembro) ? dep.idadeEm31Dezembro : undefined;
+      const base = residenciaAlternada ? cfg.baseResidenciaAlternada : cfg.base;
+
+      let majoracao = 0;
+      if (idx > 0 && idade !== undefined && idade <= 6) {
+        majoracao = residenciaAlternada ? cfg.majoracaoSegundoEmDianteAte6AnosResidenciaAlternada : cfg.majoracaoSegundoEmDianteAte6Anos;
+      } else if (idade !== undefined && idade <= 3) {
+        majoracao = residenciaAlternada ? cfg.majoracaoAte3AnosResidenciaAlternada : cfg.majoracaoAte3Anos;
       }
-      return total + valor;
+
+      return total + base + majoracao;
     }, 0);
   }
 
@@ -4033,10 +4122,6 @@ if (typeof module !== "undefined" && module.exports) {
       anexoJBEnglobavel + anexoJFEnglobavel + anexoJEEnglobavel + anexoJGEnglobavel);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
-    const divisor = agregado.tributacaoConjunta
-      ? parametros.quocienteConjugal.divisorCasadosConjunta
-      : parametros.quocienteConjugal.divisorOutros;
-
     const rendimentoColetavel = rendimentoLiquido;
     // Rendimentos isentos do estrangeiro (RNH/IFICI, Anexo L) que, não entrando na coleta,
     // ainda contam para a taxa aplicada ao resto do rendimento coletável (isenção com
@@ -4055,8 +4140,10 @@ if (typeof module !== "undefined" && module.exports) {
       : 0;
     const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;
 
-    const progressividade = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsentoTotal, divisor, parametros.escaloesIRS);
-    const coletaBruta = progressividade.coletaBruta;
+    const numDependentes = (agregado.dependentes || []).length;
+    const quocienteFamiliar = calcularQuocienteFamiliar(rendimentoColetavel, rendimentoIsentoTotal, agregado, numDependentes, parametros);
+    const divisor = quocienteFamiliar.divisorTotal;
+    const coletaBruta = quocienteFamiliar.coletaBruta;
 
     const dedColetaDependentes = deducaoPorDependentes(agregado.dependentes || [], parametros);
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
@@ -4129,7 +4216,8 @@ if (typeof module !== "undefined" && module.exports) {
         AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
         total: rendimentoIsentoTotal
       },
-      taxaMediaProgressividade: progressividade.taxaMedia,
+      taxaMediaProgressividade: quocienteFamiliar.taxaMedia,
+      quocienteFamiliar,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -4170,6 +4258,7 @@ if (typeof module !== "undefined" && module.exports) {
     processarAnexoJCategoriaG,
     calcularCreditoImpostoEstrangeiro,
     calcularIsencaoComProgressividade,
+    calcularQuocienteFamiliar,
     processarAnexoLIFICINacional,
     calcularIsencaoAnexoLEstrangeiro,
     aplicarEscaloes,
@@ -9411,6 +9500,7 @@ if (typeof module !== "undefined" && module.exports) {
     tr.innerHTML = `
       <td><input class="dep-nif" size="10"></td>
       <td><input class="dep-nome" size="14" placeholder="opcional"></td>
+      <td><input class="dep-idade" type="number" size="4" placeholder="ex: 5"></td>
       <td><input class="dep-grau" type="number" size="4" placeholder="ex: 80"></td>
       <td><input class="dep-guarda" type="checkbox"></td>
       <td><select class="dep-resp"><option value="A">A</option><option value="B">B</option></select></td>
@@ -12097,6 +12187,7 @@ if (typeof module !== "undefined" && module.exports) {
     const dependentes = [...document.querySelectorAll("#tabelaDependentes tbody tr")].map(tr => ({
       nif: tr.querySelector(".dep-nif").value,
       nome: tr.querySelector(".dep-nome").value.trim() || undefined,
+      idadeEm31Dezembro: tr.querySelector(".dep-idade").value === "" ? undefined : Number(tr.querySelector(".dep-idade").value),
       deficienteGrau: Number(tr.querySelector(".dep-grau").value) || undefined,
       guardaConjunta: tr.querySelector(".dep-guarda").checked,
       respParentais: tr.querySelector(".dep-resp").value,

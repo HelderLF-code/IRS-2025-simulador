@@ -431,7 +431,7 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 
 <details class="quadro" open><summary>Dependentes <small class="hint">(opcional)</small></summary>
 <div class="tabela-scroll"><table id="tabelaDependentes">
-  <thead><tr><th>NIF</th><th>Nome (carta)</th><th>Deficiência (grau %)</th><th>Guarda conjunta?</th><th>Resp. parental</th><th>NIF progenitor</th><th>Integra agregado?</th><th>Partilha despesas</th><th>Residência alternada?</th><th></th></tr></thead>
+  <thead><tr><th>NIF</th><th>Nome (carta)</th><th>Idade em 31/12 (cálculo)</th><th>Deficiência (grau %)</th><th>Guarda conjunta?</th><th>Resp. parental</th><th>NIF progenitor</th><th>Integra agregado?</th><th>Partilha despesas</th><th>Residência alternada?</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
 <div class="ferramentas-tabela">
@@ -4039,6 +4039,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
     tr.innerHTML = `
       <td><input class="dep-nif" size="10"></td>
       <td><input class="dep-nome" size="14" placeholder="opcional"></td>
+      <td><input class="dep-idade" type="number" size="4" placeholder="ex: 5"></td>
       <td><input class="dep-grau" type="number" size="4" placeholder="ex: 80"></td>
       <td><input class="dep-guarda" type="checkbox"></td>
       <td><select class="dep-resp"><option value="A">A</option><option value="B">B</option></select></td>
@@ -6725,6 +6726,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const dependentes = [...document.querySelectorAll("#tabelaDependentes tbody tr")].map(tr => ({
       nif: tr.querySelector(".dep-nif").value,
       nome: tr.querySelector(".dep-nome").value.trim() || undefined,
+      idadeEm31Dezembro: tr.querySelector(".dep-idade").value === "" ? undefined : Number(tr.querySelector(".dep-idade").value),
       deficienteGrau: Number(tr.querySelector(".dep-grau").value) || undefined,
       guardaConjunta: tr.querySelector(".dep-guarda").checked,
       respParentais: tr.querySelector(".dep-resp").value,

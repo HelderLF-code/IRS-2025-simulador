@@ -1031,6 +1031,40 @@
     return { taxaMedia, coletaBruta: taxaMedia * rendimentoColetavel };
   }
 
+  // Quociente familiar (art.º 69.º e art.º 68.º, n.º 4, do CIRS): o divisor usado nos
+  // escalões não é só 1 ou 2 — soma-se um fator por cada dependente/ascendente do agregado
+  // (0,3 em tributação conjunta ou sujeito passivo não casado/unido de facto; 0,15 quando
+  // casados/unidos de facto optam pela tributação separada), com um limite à redução de
+  // coleta daí resultante (art.º 69.º, n.º 5 — ver nota em `quocienteFamiliar` nos
+  // parâmetros). Calcula-se a coleta com e sem essa parcela do divisor (mantendo a eventual
+  // isenção com progressividade do Anexo L em ambas, pela mesma `rendimentoIsento`), e
+  // capa-se a diferença entre as duas ao limite aplicável.
+  function calcularQuocienteFamiliar(rendimentoColetavel, rendimentoIsento, agregado, numDependentes, parametros) {
+    const cfg = parametros.quocienteFamiliar;
+    const divisorBase = agregado.tributacaoConjunta
+      ? parametros.quocienteConjugal.divisorCasadosConjunta
+      : parametros.quocienteConjugal.divisorOutros;
+    const fator = agregado.tributacaoConjunta
+      ? cfg.fatorConjunta
+      : (agregado.nifB ? cfg.fatorSeparadaCasado : cfg.fatorSeparadaSemConjuge);
+    const divisorTotal = divisorBase + fator * numDependentes;
+
+    const semDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorBase, parametros.escaloesIRS);
+    if (numDependentes <= 0) {
+      return { divisorBase, divisorTotal: divisorBase, reducaoBruta: 0, limite: 0, reducaoLimitada: 0,
+        coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
+    }
+    const comDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorTotal, parametros.escaloesIRS);
+
+    const reducaoBruta = Math.max(0, semDependentes.coletaBruta - comDependentes.coletaBruta);
+    const limites = agregado.tributacaoConjunta ? cfg.limiteReducaoConjunta : cfg.limiteReducaoSeparada;
+    const limite = limites[Math.min(numDependentes, limites.length) - 1];
+    const reducaoLimitada = Math.min(reducaoBruta, limite);
+
+    return { divisorBase, divisorTotal, reducaoBruta, limite, reducaoLimitada,
+      coletaBruta: semDependentes.coletaBruta - reducaoLimitada, taxaMedia: comDependentes.taxaMedia };
+  }
+
   // Anexo L — IFICI (art.º 58.º-A do EBF): taxa especial de 20% sobre o rendimento líquido das
   // Categorias A e B auferido no âmbito da atividade qualificada, com opção pelo englobamento
   // (Quadro 7). Os Quadros 4A/4B do Anexo L são um cruzamento informativo — os montantes já
@@ -1089,15 +1123,31 @@
     return { titularMatch, isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
   }
 
+  // Art.º 78.º-A do CIRS — ver nota em `deducaoDependentes` nos parâmetros. Ordena-se por
+  // idade (do mais velho para o mais novo, desconhecida tratada como "mais velho" para não
+  // sobrestimar a majoração): o primeiro dependente nessa ordem só pode ter a majoração por
+  // idade até 3 anos (n.º 2); a partir do segundo, usa-se a maior entre essa e a majoração
+  // por idade até 6 anos (n.º 3) — nunca as duas somadas (n.º 4).
   function deducaoPorDependentes(dependentes, parametros) {
-    return dependentes.reduce((total, dep, idx) => {
-      let valor = idx === 0
-        ? parametros.deducoesColeta.porDependente1
-        : parametros.deducoesColeta.porDependenteAdicional;
-      if (dep.idadeAte3Anos) {
-        valor += parametros.deducoesColeta.porDependenteAte3Anos;
+    const cfg = parametros.deducaoDependentes;
+    const ordenados = [...dependentes].sort((a, b) => {
+      const idadeA = Number.isFinite(a.idadeEm31Dezembro) ? a.idadeEm31Dezembro : Infinity;
+      const idadeB = Number.isFinite(b.idadeEm31Dezembro) ? b.idadeEm31Dezembro : Infinity;
+      return idadeB - idadeA;
+    });
+    return ordenados.reduce((total, dep, idx) => {
+      const residenciaAlternada = !!(dep.guardaConjunta && dep.residenciaAlternada);
+      const idade = Number.isFinite(dep.idadeEm31Dezembro) ? dep.idadeEm31Dezembro : undefined;
+      const base = residenciaAlternada ? cfg.baseResidenciaAlternada : cfg.base;
+
+      let majoracao = 0;
+      if (idx > 0 && idade !== undefined && idade <= 6) {
+        majoracao = residenciaAlternada ? cfg.majoracaoSegundoEmDianteAte6AnosResidenciaAlternada : cfg.majoracaoSegundoEmDianteAte6Anos;
+      } else if (idade !== undefined && idade <= 3) {
+        majoracao = residenciaAlternada ? cfg.majoracaoAte3AnosResidenciaAlternada : cfg.majoracaoAte3Anos;
       }
-      return total + valor;
+
+      return total + base + majoracao;
     }, 0);
   }
 
@@ -1166,10 +1216,6 @@
       anexoJBEnglobavel + anexoJFEnglobavel + anexoJEEnglobavel + anexoJGEnglobavel);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
-    const divisor = agregado.tributacaoConjunta
-      ? parametros.quocienteConjugal.divisorCasadosConjunta
-      : parametros.quocienteConjugal.divisorOutros;
-
     const rendimentoColetavel = rendimentoLiquido;
     // Rendimentos isentos do estrangeiro (RNH/IFICI, Anexo L) que, não entrando na coleta,
     // ainda contam para a taxa aplicada ao resto do rendimento coletável (isenção com
@@ -1188,8 +1234,10 @@
       : 0;
     const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;
 
-    const progressividade = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsentoTotal, divisor, parametros.escaloesIRS);
-    const coletaBruta = progressividade.coletaBruta;
+    const numDependentes = (agregado.dependentes || []).length;
+    const quocienteFamiliar = calcularQuocienteFamiliar(rendimentoColetavel, rendimentoIsentoTotal, agregado, numDependentes, parametros);
+    const divisor = quocienteFamiliar.divisorTotal;
+    const coletaBruta = quocienteFamiliar.coletaBruta;
 
     const dedColetaDependentes = deducaoPorDependentes(agregado.dependentes || [], parametros);
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
@@ -1262,7 +1310,8 @@
         AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
         total: rendimentoIsentoTotal
       },
-      taxaMediaProgressividade: progressividade.taxaMedia,
+      taxaMediaProgressividade: quocienteFamiliar.taxaMedia,
+      quocienteFamiliar,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -1303,6 +1352,7 @@
     processarAnexoJCategoriaG,
     calcularCreditoImpostoEstrangeiro,
     calcularIsencaoComProgressividade,
+    calcularQuocienteFamiliar,
     processarAnexoLIFICINacional,
     calcularIsencaoAnexoLEstrangeiro,
     aplicarEscaloes,

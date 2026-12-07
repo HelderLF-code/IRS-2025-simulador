@@ -386,8 +386,22 @@ regenerar o `simulador-irs.html`.
   Quadros 8 (afetação/alienação de imóveis afetos à atividade), 9 (reinvestimento) e 10
   (partes sociais em regime de neutralidade fiscal) — os dados continuam a ser capturados e
   exportados no XML, só não entram ainda na estimativa.
-  Quociente conjugal, escalões de IRS, dedução à coleta por dependente, dedução por
-  pensões de alimentos e por benefícios/despesas de pessoas com deficiência — códigos 601
+  Quociente familiar (art.º 69.º e art.º 68.º, n.º 4, do CIRS): o divisor não é só 1 ou 2 —
+  soma-se 0,3 (tributação conjunta ou sujeito passivo não casado/unido de facto) ou 0,15
+  (casados/unidos de facto em tributação separada) por cada dependente, com um limite à
+  redução de coleta daí resultante (300/625/1.000 € para 1/2/3+ dependentes; usa-se sempre
+  este limite, mais baixo que o de família monoparental — estatuto não modelado nesta
+  aplicação — para nunca sobrestimar o benefício). Escalões de IRS (art.º 68.º, n.º 1,
+  coluna "Normal (A)", redação em vigor desde 2025-07-23 — Lei n.º 55-A/2025 — aplicável aos
+  rendimentos de 2025); dedução à coleta por dependente (art.º 78.º-A): 600 € fixos por
+  dependente (300 € em responsabilidade parental conjunta com residência alternada), com
+  majorações por idade em 31/12 não cumuláveis entre si — novo campo calc-only "Idade em
+  31/12" na tabela de Dependentes (não exportado; sem idade indicada, não se aplica
+  majoração) — +126 €/+63 € até aos 3 anos, ou, a partir do 2.º dependente por ordem de
+  idade (do mais velho para o mais novo), +300 €/+150 € até aos 6 anos. Não modela a divisão
+  a 50% entre duas declarações do mesmo dependente em guarda conjunta (art.º 78.º, n.ºs
+  9-12 — depende de dados da declaração do outro progenitor). Dedução por pensões de
+  alimentos e por benefícios/despesas de pessoas com deficiência — códigos 601
   (PPR), 602 (regimes complementares), 603 (Regime Público de Capitalização), 604-606
   (deficiência) e 607 (reabilitação urbana), com limites por idade nos códigos 601/602 —
   e deduções à coleta por despesas do e-fatura (art.º 78.º e seguintes do CIRS — gerais e

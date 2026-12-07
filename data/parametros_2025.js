@@ -1,10 +1,12 @@
 // Parâmetros fiscais (escalões, deduções, IAS) para os rendimentos de 2025.
 //
-// *** VALORES A VALIDAR antes de qualquer uso com clientes reais ***
-// Estes números refletem a melhor estimativa disponível, mas devem ser confirmados
-// contra a Tabela de Retenção / OE2025 / Portal das Finanças antes de qualquer
-// estimativa ser entregue a um cliente. Só é preciso editar os números abaixo —
-// não é preciso mexer no resto do ficheiro.
+// Escalões de IRS (art.º 68.º, n.º 1, coluna "Normal (A)"), IAS e deduções dos
+// descendentes/ascendentes (art.º 78.º-A) confirmados contra a redação do CIRS em vigor a
+// 2025-12-31 (Lei n.º 55-A/2025, de 22 de julho, alterou os escalões a partir dos
+// rendimentos de 2025) e a Portaria n.º 6-B/2025/1 (IAS). Os restantes valores (coeficientes
+// do regime simplificado, taxas especiais, limites de deduções por despesas, etc.) mantêm a
+// proveniência documentada em cada bloco abaixo; os assinalados "a confirmar" continuam por
+// validar antes de uso com clientes reais.
 //
 // Ficheiro carregado como <script> normal (não módulo) para poder ser aberto
 // diretamente com duplo-clique, sem servidor. Expõe-se em window.PARAMETROS_2025.
@@ -14,15 +16,21 @@
 const PARAMETROS_2025 = {
   ano: 2025,
   IAS: 522.50,
+  // Art.º 68.º, n.º 1, do CIRS, coluna "Normal (A)" — redação em vigor desde 2025-07-23
+  // (Lei n.º 55-A/2025), aplicável aos rendimentos do ano de 2025. A coluna "Média (B)" da
+  // tabela oficial não é um conjunto de taxas adicional: é só o resultado acumulado de
+  // aplicar estas taxas normais progressivamente (conferido: taxa média ao limite de cada
+  // escalão = coleta acumulada até esse limite ÷ esse limite) — por isso basta esta tabela
+  // de taxas marginais para reproduzir a fórmula do art.º 68.º, n.º 2.
   escaloesIRS: [
-    { ate: 8059,  taxa: 0.13  },
-    { ate: 12160, taxa: 0.165 },
-    { ate: 17233, taxa: 0.22  },
-    { ate: 22306, taxa: 0.25  },
-    { ate: 28400, taxa: 0.32  },
-    { ate: 41629, taxa: 0.355 },
-    { ate: 44987, taxa: 0.435 },
-    { ate: 83696, taxa: 0.45  },
+    { ate: 8059,  taxa: 0.125 },
+    { ate: 12160, taxa: 0.16  },
+    { ate: 17233, taxa: 0.215 },
+    { ate: 22306, taxa: 0.244 },
+    { ate: 28400, taxa: 0.314 },
+    { ate: 41629, taxa: 0.349 },
+    { ate: 44987, taxa: 0.431 },
+    { ate: 83696, taxa: 0.446 },
     { ate: null,  taxa: 0.48  }
   ],
   // Art.º 25.º, n.º 1, al. a) e n.º 2, do CIRS: 8,54×IAS (= 4462,15€ em 2025), ou as
@@ -67,15 +75,46 @@ const PARAMETROS_2025 = {
   // Pensões de alimentos recebidas (Anexo A, código 405): tributação autónoma a 20%
   // (art.º 72.º, n.º 9, CIRS), salvo opção pelo englobamento (n.º 13 do mesmo artigo).
   taxaEspecialPensoesAlimentos: 0.20,
-  deducoesColeta: {
-    porDependente1: 600,
-    porDependenteAdicional: 750,
-    porDependenteAte3Anos: 300,
-    porAscendente: 635
+  // Art.º 78.º-A do CIRS (dedução à coleta por dependentes): 600 € fixos por dependente
+  // (al. a), ou 300 € quando há responsabilidade parental conjunta com residência alternada
+  // (al. b) — aplicado em cada declaração, sem replicar a divisão a 50% entre as duas
+  // declarações do art.º 78.º, n.ºs 9 a 12, que esta aplicação não modela (depende de dados
+  // da OUTRA declaração do progenitor, que não são verificáveis aqui). A estes montantes
+  // somam-se majorações por idade do dependente em 31/12 (n.ºs 2/3, não cumuláveis entre si,
+  // n.º 4): +126 €/+63 € se até aos 3 anos; ou, a partir do 2.º dependente por ordem de idade
+  // (do mais velho para o mais novo — "independentemente da idade do primeiro dependente"),
+  // +300 €/+150 € se até aos 6 anos (sempre o valor mais alto quando ambas se aplicam). Sem
+  // idade indicada, não se aplica majoração (resultado mais conservador).
+  deducaoDependentes: {
+    base: 600,
+    baseResidenciaAlternada: 300,
+    majoracaoAte3Anos: 126,
+    majoracaoAte3AnosResidenciaAlternada: 63,
+    majoracaoSegundoEmDianteAte6Anos: 300,
+    majoracaoSegundoEmDianteAte6AnosResidenciaAlternada: 150
   },
+  // Art.º 78.º-A, n.º 1, al. c): dedução por ascendente — não modelada nesta aplicação (sem
+  // captura de ascendentes/colaterais, Quadro 7 do Rosto); mantido só por referência.
+  deducaoAscendente: { base: 525, majoracaoAscendenteUnico: 110 },
   quocienteConjugal: {
     divisorCasadosConjunta: 2,
     divisorOutros: 1
+  },
+  // Art.º 69.º (casados/unidos de facto) e art.º 68.º, n.º 4 (demais sujeitos passivos):
+  // o divisor do quociente familiar não é só 1 ou 2 — soma-se 0,3 (tributação conjunta ou
+  // sujeito passivo não casado/unido de facto) ou 0,15 (casados/unidos de facto em
+  // tributação separada) por cada dependente/ascendente do agregado. Art.º 69.º, n.º 5: a
+  // redução de coleta daí resultante (só a parcela do dependente, não a do divisor base 1/2)
+  // tem um limite por agregado, consoante o número de dependentes (1/2/3 ou mais) — usa-se
+  // sempre o limite de "tributação separada", mais baixo que o de "família monoparental"
+  // (não modelada nesta aplicação, por depender de um estatuto que esta aplicação não
+  // captura; resultado mais conservador, nunca sobrestima o benefício).
+  quocienteFamiliar: {
+    fatorConjunta: 0.3,
+    fatorSeparadaCasado: 0.15,
+    fatorSeparadaSemConjuge: 0.3,
+    limiteReducaoSeparada: [300, 625, 1000],
+    limiteReducaoConjunta: [600, 1250, 2000]
   },
   // Coeficientes do regime simplificado (art.º 31.º do CIRS) por código de rendimento
   // do Anexo B. Cobre os códigos mais comuns — os que faltarem usam coeficienteOmissao
