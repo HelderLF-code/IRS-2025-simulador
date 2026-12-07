@@ -255,6 +255,38 @@ regenerar o `simulador-irs.html`.
   ficheiro real da AT para validar os nomes escolhidos. Este anexo espelha as categorias
   A/H/B/F/E/G do território português, mas para rendimentos obtidos fora de Portugal — e
   tem agora os 11 quadros com interface própria.
+  **Entra no cálculo da estimativa**: todo o anexo pertence a um único titular (seletor A/B
+  só de apoio ao cálculo, junto ao Quadro 3A — o NIF oficial desse quadro não diz a qual dos
+  dois sujeitos passivos do agregado corresponde). Quadro 4 (trabalho dependente) e Quadro 5
+  (pensões) somam-se ao mesmo titular da Categoria A nacional — a mesma dedução específica
+  do art.º 25.º aplica-se ao conjunto. Quadro 6 (empresarial/profissional) soma-se à
+  Categoria B, com os coeficientes do regime simplificado aplicados por analogia direta de
+  código (B01-B13 → os mesmos 0,15/0,75/0,35/0,95/0,30 do art.º 31.º, com B07 — a parte já
+  isenta da propriedade intelectual — a 0%, e B08/B10/B11 — artistas/desportistas, sem
+  equivalente direto — ao coeficiente de omissão), sem a regra do "mínimo de despesas" (não
+  há Quadro 17 equivalente aqui). Quadro 7 (prediais, Categoria F) tem motor próprio —
+  **esta aplicação não tem um "Anexo F" nacional** (a categoria F não tem interface própria
+  para rendimentos portugueses) — tributado a 28% por omissão ou englobado por opção (Quadro
+  7B). Quadro 8 (capitais, Categoria E) soma-se à Categoria E com o mesmo padrão (28% por
+  omissão, Quadro 8B para englobar). Quadro 9: imóveis (9.1A) e outros incrementos
+  patrimoniais (9.1B) de englobamento obrigatório somam-se sempre ao rendimento global, sem
+  correção monetária nem reinvestimento (dados não capturados no Anexo J); partes sociais
+  (9.2A, com as mesmas exclusões do Anexo G — 50% para micro/pequenas empresas via 9.2A1,
+  10/20/30% por prazo de detenção para valores mobiliários admitidos/OIC abertos) e outros
+  incrementos (9.2B) têm opção de englobamento (Quadro 9.2C); criptoativos (9.4A) têm a
+  mesma isenção total a 365 dias do Anexo G (sem o equivalente ao Quadro 18B — não há tabela
+  separada para contraparte fora da UE/EEE) e opção de englobamento própria (Quadro 9.4B).
+  Todos os rendimentos do estrangeiro dão direito a um crédito de imposto por dupla
+  tributação jurídica internacional (art.º 81.º do CIRS) — o menor entre o imposto pago no
+  estrangeiro e a fração do imposto português correspondente a esse rendimento, por
+  categoria (coleta especial à taxa própria, se tributado autonomamente; fração proporcional
+  da coleta geral, se englobado). Simplificação: sem o limite adicional por convenção (art.º
+  81.º, n.º 2 — por país/tratado, não implementado) nem a distinção entre os métodos de
+  isenção ou crédito consoante a convenção aplicável a cada país (n.ºs 9/10) — assume-se
+  sempre o método do crédito, o mais comum. Ficam de fora: Quadro 10 (rendimentos de anos
+  anteriores) e as informações complementares dos Quadros 4C/5C/6B (dias de permanência,
+  trabalhador fronteiriço, regime de ex-residentes/IRS Jovem do estrangeiro) — continuam
+  capturadas e exportadas, sem efeito no cálculo.
 - Anexo L (residente não habitual — RNH — e incentivo fiscal à investigação científica e
   inovação — IFICI, art.º 58.º-A EBF): os 7 quadros têm interface própria. Quadro 1 (regime:
   RNH ou IFICI), Quadro 3A/3B (titular e se obteve o estatuto de RNH até 31/12/2019), Quadro

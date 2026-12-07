@@ -240,6 +240,21 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const exclusaoPropIntelectualH = resultado.exclusaoPropIntelectualH || {};
   const temExclusaoPropIntelectualH = exclusaoPropIntelectualH.exclusao > 0.005;
 
+  const anexoJCategoriaAH = resultado.anexoJCategoriaAH || {};
+  const temAnexoJCategoriaAH = anexoJCategoriaAH.bruto > 0.005;
+  const anexoJCategoriaB = resultado.anexoJCategoriaB || {};
+  const temAnexoJCategoriaB = anexoJCategoriaB.bruto > 0.005;
+  const anexoJCategoriaF = resultado.anexoJCategoriaF || {};
+  const temAnexoJCategoriaF = anexoJCategoriaF.rendimentoLiquido > 0.005;
+  const anexoJCategoriaE = resultado.anexoJCategoriaE || {};
+  const temAnexoJCategoriaE = anexoJCategoriaE.rendimentoBruto > 0.005;
+  const anexoJCategoriaG = resultado.anexoJCategoriaG || {};
+  const rendimentoAnexoJCategoriaG = anexoJCategoriaG.rendimentoEnglobado + anexoJCategoriaG.coletaEspecial / (anexoJCategoriaG.taxaEspecial || 1);
+  const temAnexoJCategoriaG = rendimentoAnexoJCategoriaG > 0.005;
+  const temAnexoJ = temAnexoJCategoriaAH || temAnexoJCategoriaB || temAnexoJCategoriaF || temAnexoJCategoriaE || temAnexoJCategoriaG;
+  const creditoImposto = resultado.creditoImposto || {};
+  const temCreditoImposto = creditoImposto.totalCredito > 0.005;
+
   // Discriminação por origem (nota opcional em cada linha de rendimento) — só para
   // informação do cliente, não altera nenhum valor calculado.
   const n = notas || {};
@@ -304,8 +319,8 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
 
   <h2>Rendimentos</h2>
   <table>
-    ${resultado.rendimentoBrutoA ? `
-    ${linha("Categoria A — rendimento bruto (trabalho/pensões)", resultado.rendimentoBrutoA)}
+    ${(resultado.rendimentoBrutoA || temAnexoJCategoriaAH) ? `
+    ${linha("Categoria A — rendimento bruto (trabalho/pensões)", resultado.rendimentoBrutoA + anexoJCategoriaAH.bruto)}
     ${linha("Categoria A — dedução específica", -resultado.deducaoEspecifica)}` : ""}
     ${temCategoriaB ? `
     ${linha("Categoria B — rendimento bruto (regime simplificado)", resultado.rendimentoBrutoB)}
@@ -319,6 +334,10 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGMobiliaria ? (categoriaGMobiliaria.optaEnglobamento
       ? linha("Categoria G — mais-valias mobiliárias/criptoativos englobadas", rendimentoGMobiliaria)
       : linha("Categoria G — mais-valias mobiliárias/criptoativos sujeitas a taxa especial", rendimentoGMobiliaria)) : ""}
+    ${temAnexoJCategoriaB ? linha("Categoria B — rendimento do estrangeiro (Anexo J)", anexoJCategoriaB.rendimentoTributavel) : ""}
+    ${temAnexoJCategoriaF ? linha("Categoria F — rendimento predial do estrangeiro (Anexo J)", anexoJCategoriaF.rendimentoLiquido) : ""}
+    ${temAnexoJCategoriaE ? linha("Categoria E — rendimento de capitais do estrangeiro (Anexo J)", anexoJCategoriaE.rendimentoBruto) : ""}
+    ${temAnexoJCategoriaG ? linha("Categoria G — mais-valias do estrangeiro (Anexo J)", rendimentoAnexoJCategoriaG) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
   ${notaExclusoesA}
@@ -367,6 +386,13 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${temExclusaoPropIntelectualH ? `<p class="nota">O rendimento global já reflete uma exclusão de
   ${formatarMoeda(exclusaoPropIntelectualH.exclusao)} € de propriedade intelectual (Anexo H, Quadro 5),
   que só conta por 50% no englobamento, com teto de 10.000,00 € (art.º 58.º do EBF).</p>` : ""}
+  ${temAnexoJCategoriaAH ? `<p class="nota">O rendimento da Categoria A inclui ${formatarMoeda(anexoJCategoriaAH.bruto)} €
+  de trabalho dependente e/ou pensões obtidos no estrangeiro (Anexo J).</p>` : ""}
+  ${temAnexoJ ? `<p class="nota">Os rendimentos do estrangeiro (Anexo J) dão direito a um crédito de imposto por
+  dupla tributação jurídica internacional (art.º 81.º do CIRS) — o menor entre o imposto pago no estrangeiro e a
+  parte do imposto português correspondente a esse rendimento, por categoria. Simplificação: sem o limite
+  adicional por convenção para evitar a dupla tributação (quando exista) nem a distinção entre os métodos de
+  isenção ou crédito consoante a convenção aplicável a cada país — assume-se sempre o método do crédito.</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
   <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta
@@ -389,6 +415,10 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento
       ? linha("Coleta especial (Categoria G — mobiliárias/criptoativos)", categoriaGMobiliaria.coletaEspecial)
       : ""}
+    ${temAnexoJCategoriaF && !anexoJCategoriaF.optaEnglobamento ? linha("Coleta especial (Categoria F, estrangeiro — Anexo J)", anexoJCategoriaF.coletaEspecial) : ""}
+    ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E, estrangeiro — Anexo J)", anexoJCategoriaE.coletaEspecial) : ""}
+    ${anexoJCategoriaG.coletaEspecial > 0.005 ? linha("Coleta especial (Categoria G, estrangeiro — Anexo J)", anexoJCategoriaG.coletaEspecial) : ""}
+    ${temCreditoImposto ? linha("Crédito de imposto por dupla tributação internacional (Anexo J)", -creditoImposto.totalCredito) : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
 

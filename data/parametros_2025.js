@@ -226,6 +226,28 @@ const PARAMETROS_2025 = {
     percentagemExcluida: 0.50,
     limiteExclusao: 10000
   },
+  // Anexo J (rendimentos obtidos no estrangeiro), Quadro 6A — Categoria B: coeficientes do
+  // regime simplificado por código (os mesmos do art.º 31.º, n.º 1, do CIRS, aplicados por
+  // analogia direta aos códigos equivalentes do Anexo J). B06 (propriedade intelectual
+  // art.º 58.º EBF, parte não isenta) usa o mesmo 0,95 do B05; B07 é já "a parte isenta", logo
+  // coeficiente 0 (não volta a ser tributada). B08/B10/B11 (artistas/desportistas) usam o
+  // coeficiente de omissão por não ter um equivalente direto nos códigos nacionais.
+  coeficientesCategoriaBAnexoJ: {
+    B01: 0.15, B02: 0.15, B03: 0.75, B04: 0.35, B05: 0.95, B06: 0.95, B07: 0,
+    B09: 0.95, B12: 0.15, B13: 0.95
+  },
+  // Art.º 72.º, n.º 1, al. e), do CIRS: taxa especial para rendimentos prediais não previstos
+  // no n.º 2 (arrendamento habitacional, que seria 25%) — usada para os rendimentos prediais
+  // do estrangeiro (Anexo J, Quadro 7A) sem optar pelo englobamento (Quadro 7B). Partilhada
+  // com a mesma incerteza da Categoria E: por confirmar consoante o tipo de arrendamento.
+  taxaEspecialCategoriaFAnexoJ: 0.28,
+  // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional — o
+  // menor entre o imposto pago no estrangeiro e a fração da coleta portuguesa correspondente
+  // a esse rendimento. Simplificação: calculado por categoria (A/H, B, F, E, G), agregando
+  // todos os países juntos, sem o limite adicional por convenção (n.º 2 — tratado por tratado,
+  // não implementado) nem a distinção de método isenção/crédito por convenção aplicável
+  // (n.ºs 9/10 — assume-se sempre o método do crédito, o mais comum na ausência de confirmação
+  // da convenção aplicável a cada país).
   // Coeficientes de desvalorização da moeda a aplicar aos bens e direitos alienados durante
   // o ano de 2025 (Portaria n.º 382/2025/1, de 11 de novembro — art.ºs 47.º do CIRC e 50.º
   // do CIRS). Usados na correção monetária do valor de aquisição de imóveis (Anexo G,

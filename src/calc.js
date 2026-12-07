@@ -126,11 +126,20 @@
   // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
   // houver opção pelo englobamento. `irsJovemAnexoB` (opcional) identifica qual titular
   // (A/B) é dono do Anexo B e o seu rendimento tributável pré-isenção, para combinar com o
-  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`.
-  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB) {
+  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`. `estrangeiroAnexoJ`
+  // (opcional) soma ao mesmo titular o trabalho dependente e as pensões obtidos no
+  // estrangeiro (Anexo J, Quadros 4 e 5) — mesma dedução específica/exclusões do titular,
+  // já que a Categoria A e H nacionais partilham a mesma dedução por natureza do rendimento.
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB, estrangeiroAnexoJ) {
     const re = regimesEspeciais || {};
     const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
     const extB = irsJovemAnexoB || {};
+    const extJ = estrangeiroAnexoJ || {};
+
+    if (extJ.titular && porTitular[extJ.titular]) {
+      porTitular[extJ.titular].normal += extJ.bruto || 0;
+      porTitular[extJ.titular].contribuicoes += extJ.contribuicoes || 0;
+    }
 
     const A = processarCategoriaATitular(porTitular.A, re.A, parametros, extB.titular === "A" ? extB.baseIrsJovemExterna : 0);
     const B = processarCategoriaATitular(porTitular.B, re.B, parametros, extB.titular === "B" ? extB.baseIrsJovemExterna : 0);
@@ -784,6 +793,227 @@
     };
   }
 
+  // Anexo J (rendimentos obtidos no estrangeiro por residentes): cada quadro espelha uma
+  // categoria nacional, com direito a crédito de imposto por dupla tributação jurídica
+  // internacional (art.º 81.º do CIRS — ver `calcularCreditoImpostoEstrangeiro`). Todo o
+  // anexo pertence a um único titular (`anexoJ.titularCalc`, "A" ou "B" — calc-only, não
+  // exportado; o NIF oficial do Quadro 3A identifica o titular real, mas não diz a qual dos
+  // dois sujeitos passivos do agregado corresponde).
+  //
+  // Quadro 4 (trabalho dependente) + Quadro 5 (pensões): somam-se ao mesmo titular da
+  // Categoria A nacional (`processarCategoriaA`), por partilharem a mesma dedução específica.
+  function processarAnexoJCategoriaAH(anexoJ) {
+    const j = anexoJ || {};
+    const titular = j.titularCalc === "B" ? "B" : "A";
+    const linhas4 = (j.quadro04 && j.quadro04.linhas) || [];
+    const linhas5 = (j.quadro05 && j.quadro05.linhas) || [];
+    const somar = (linhas, campo) => linhas.reduce((acc, l) => acc + (Number(l[campo]) || 0), 0);
+
+    const bruto = somar(linhas4, "rendimentoBruto") + somar(linhas5, "rendimentoBruto");
+    const contribuicoes = somar(linhas4, "contribSocial") + somar(linhas5, "contribSocial");
+    const impostoEstrangeiro = somar(linhas4, "impostoPagoEstrangeiro") + somar(linhas5, "impostoPagoEstrangeiro");
+    const retencoes = somar(linhas4, "retencaoFonte") + somar(linhas4, "retencaoSobretaxa");
+
+    return { titular, bruto, contribuicoes, impostoEstrangeiro, retencoes };
+  }
+
+  // Quadro 6 (empresariais/profissionais): soma-se ao rendimento tributável da Categoria B
+  // nacional pertencente ao mesmo titular, aplicando os coeficientes do regime simplificado
+  // por analogia de código (`coeficientesCategoriaBAnexoJ`) — sem a regra do "mínimo de
+  // despesas" (não há Quadro 17 equivalente no Anexo J com despesas comprovadas a comparar).
+  function processarAnexoJCategoriaB(anexoJ, parametros) {
+    const j = anexoJ || {};
+    const titular = j.titularCalc === "B" ? "B" : "A";
+    const linhas = (j.quadro06 && j.quadro06.linhas) || [];
+    const coeficientes = parametros.coeficientesCategoriaBAnexoJ || {};
+    const coeficienteOmissao = parametros.coeficienteOmissao ?? 1;
+
+    const bruto = linhas.reduce((acc, l) => acc + (Number(l.rendimento) || 0), 0);
+    const rendimentoTributavel = linhas.reduce((acc, l) => {
+      const coef = coeficientes[String(l.codRendimento || "").toUpperCase()] ?? coeficienteOmissao;
+      return acc + (Number(l.rendimento) || 0) * coef;
+    }, 0);
+    const impostoEstrangeiro = linhas.reduce((acc, l) => acc + (Number(l.impostoPagoEstrangeiro) || 0), 0);
+    const retencoes = linhas.reduce((acc, l) => acc + (Number(l.retencaoFonte) || 0), 0);
+
+    return { titular, bruto, rendimentoTributavel, impostoEstrangeiro, retencoes };
+  }
+
+  // Quadro 7 (prediais, Categoria F): categoria sem equivalente nacional nesta aplicação —
+  // motor mínimo próprio, à imagem da Categoria E: por omissão, taxa especial de 28% (art.º
+  // 72.º, n.º 1, al. e)); por opção pelo englobamento (Quadro 7B), soma-se ao rendimento
+  // global. O valor de cada linha já vem líquido ("rendimentoLiquido"), sem mais deduções.
+  function processarAnexoJCategoriaF(anexoJ, parametros) {
+    const j = anexoJ || {};
+    const q7 = j.quadro07 || {};
+    const linhas = q7.linhas || [];
+    const rendimentoLiquido = linhas.reduce((acc, l) => acc + (Number(l.rendimentoLiquido) || 0), 0);
+    const impostoEstrangeiro = linhas.reduce((acc, l) => acc + (Number(l.impostoPagoEstrangeiro) || 0), 0);
+    const optaEnglobamento = !!q7.optaEnglobamento;
+    const taxa = parametros.taxaEspecialCategoriaFAnexoJ ?? 0.28;
+
+    return {
+      rendimentoLiquido,
+      impostoEstrangeiro,
+      optaEnglobamento,
+      rendimentoEnglobado: optaEnglobamento ? rendimentoLiquido : 0,
+      coletaEspecial: optaEnglobamento ? 0 : rendimentoLiquido * taxa,
+      taxaEspecial: taxa
+    };
+  }
+
+  // Quadro 8 (capitais, Categoria E): por omissão, taxa especial de 28% (como a Categoria E
+  // nacional); por opção pelo englobamento (Quadro 8B), soma-se ao rendimento global. O
+  // imposto pago no estrangeiro soma as duas parcelas do Quadro 8A (país da fonte e, quando
+  // aplicável, país do agente pagador — Diretiva da Poupança).
+  function processarAnexoJCategoriaE(anexoJ, parametros) {
+    const j = anexoJ || {};
+    const q8 = j.quadro08 || {};
+    const linhas = q8.linhas || [];
+    const rendimentoBruto = linhas.reduce((acc, l) => acc + (Number(l.rendimentoBruto) || 0), 0);
+    const impostoEstrangeiro = linhas.reduce((acc, l) =>
+      acc + (Number(l.impostoPagoEstrangeiroPaisFonte) || 0) + (Number(l.impostoPagoEstrangeiroImpostoRetido) || 0), 0);
+    const retencoes = linhas.reduce((acc, l) => acc + (Number(l.retencaoFonte) || 0), 0);
+    const optaEnglobamento = !!q8.optaEnglobamento;
+    const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
+
+    return {
+      rendimentoBruto,
+      impostoEstrangeiro,
+      retencoes,
+      optaEnglobamento,
+      rendimentoEnglobado: optaEnglobamento ? rendimentoBruto : 0,
+      coletaEspecial: optaEnglobamento ? 0 : rendimentoBruto * taxa,
+      taxaEspecial: taxa
+    };
+  }
+
+  // Quadro 9 (mais-valias e outros incrementos, Categoria G): imóveis (9.1A) e outros
+  // incrementos de englobamento obrigatório (9.1B) somam-se sempre ao rendimento global, sem
+  // redução (sem equivalente à correção monetária/reinvestimento do Quadro 4 nacional — não
+  // há dados de reinvestimento no Anexo J). Partes sociais (9.2A, com as mesmas exclusões do
+  // Anexo G — micro/pequenas empresas via 9.2A1, prazo de detenção) e outros incrementos
+  // (9.2B) têm opção de englobamento (Quadro 9.2C) — por omissão, taxa especial de 28%.
+  // Criptoativos (9.4A) têm a mesma isenção total a 365 dias do Anexo G (sem o equivalente ao
+  // Quadro 18B — não há tabela separada para contraparte fora da UE/EEE) e opção de
+  // englobamento própria (Quadro 9.4B).
+  function processarAnexoJCategoriaG(anexoJ, parametros) {
+    const j = anexoJ || {};
+    const q9 = j.quadro09 || {};
+
+    const q91a = q9.q91a || [];
+    const saldoImoveis = q91a.reduce((acc, l) => {
+      const ganho = (Number(l.valorRealizacao) || 0) - (Number(l.valorAquisicao) || 0) - (Number(l.despesasEncargos) || 0);
+      return acc + (ganho > 0 ? ganho * 0.5 : ganho);
+    }, 0);
+    const impostoImoveis = q91a.reduce((acc, l) => acc + (Number(l.impostoPagoNoEstrangeiro) || 0), 0);
+
+    const q91b = q9.q91b || [];
+    const saldoOutrosObrigatorio = q91b.reduce((acc, l) => acc + (Number(l.rendimentoBruto) || 0), 0);
+    const impostoOutrosObrigatorio = q91b.reduce((acc, l) => acc + (Number(l.impostoPagoEstrangeiro) || 0), 0);
+
+    const rendimentoEnglobadoObrigatorio = Math.max(0, saldoImoveis) + saldoOutrosObrigatorio;
+    const impostoEstrangeiroObrigatorio = impostoImoveis + impostoOutrosObrigatorio;
+
+    const cfg = parametros.exclusaoPartesSociaisCategoriaG || {};
+    const prazoDetencao = cfg.prazoDetencao || [];
+    const percentagemPorPrazo = anos => {
+      const faixa = prazoDetencao.find(f => anos >= f.anos);
+      return faixa ? faixa.percentagem : 0;
+    };
+    const camposMicroPequenas = new Set((q9.q92a1 || []).map(i => String(i.campoQ92A)).filter(Boolean));
+
+    const q92a = q9.q92a || [];
+    const comCampo92a = q92a.map((l, idx) => ({ ...l, campo: String(9201 + idx) }));
+    const saldoPartesSociais = comCampo92a.reduce((acc, l) => {
+      const valorRealizacao = Number(l.valorRealizacao) || 0;
+      const valorAquisicao = Number(l.valorAquisicao) || 0;
+      const despesasEncargos = Number(l.despesasEncargos) || 0;
+      const ganho = valorRealizacao - valorAquisicao - despesasEncargos;
+      let percentagemExclusao = 0;
+      if (ganho > 0) {
+        if (camposMicroPequenas.has(l.campo)) {
+          percentagemExclusao = cfg.microPequenasEmpresas ?? 0;
+        } else if (l.respeitaValoresMobiliarios) {
+          const anos = anosEntreDatas(l.anoAquisicao, l.mesAquisicao, l.diaAquisicao, l.anoRealizacao, l.mesRealizacao, l.diaRealizacao);
+          percentagemExclusao = percentagemPorPrazo(anos);
+        }
+      }
+      return acc + (ganho > 0 ? ganho * (1 - percentagemExclusao) : ganho);
+    }, 0);
+    const impostoPartesSociais = q92a.reduce((acc, l) => acc + (Number(l.impostoPagoNoEstrangeiro) || 0), 0);
+
+    const q92b = q9.q92b || [];
+    const saldoOutrosOpcao = q92b.reduce((acc, l) => acc + (Number(l.rendimentoLiquido) || 0), 0);
+    const impostoOutrosOpcao = q92b.reduce((acc, l) => acc + (Number(l.impostoPagoEstrangeiro) || 0), 0);
+
+    const optaEnglobamentoMobiliaria = !!q9.optaEnglobamento92;
+    const rendimentoMobiliariaPositivo = Math.max(0, saldoPartesSociais) + Math.max(0, saldoOutrosOpcao);
+    const impostoMobiliaria = impostoPartesSociais + impostoOutrosOpcao;
+
+    const prazoDias = parametros.prazoIsencaoCriptoativosDias ?? 365;
+    const q94a = q9.q94a || [];
+    const saldoCripto = q94a.reduce((acc, l) => {
+      const dias = diasEntreDatas(l.anoAquisicao, l.mesAquisicao, l.diaAquisicao, l.anoRealizacao, l.mesRealizacao, l.diaRealizacao);
+      if (dias >= prazoDias) return acc;
+      const ganho = (Number(l.valorRealizacao) || 0) - (Number(l.valorAquisicao) || 0) - (Number(l.despesasEncargos) || 0);
+      return acc + ganho;
+    }, 0);
+    const impostoCripto = q94a.reduce((acc, l) => acc + (Number(l.impostoPagoNoEstrangeiro) || 0), 0);
+    const optaEnglobamentoCripto = !!q9.optaEnglobamento94;
+
+    const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
+    const rendimentoEnglobadoOpcional =
+      (optaEnglobamentoMobiliaria ? rendimentoMobiliariaPositivo : 0) +
+      (optaEnglobamentoCripto ? Math.max(0, saldoCripto) : 0);
+    const coletaEspecialOpcional =
+      (optaEnglobamentoMobiliaria ? 0 : rendimentoMobiliariaPositivo * taxa) +
+      (optaEnglobamentoCripto ? 0 : Math.max(0, saldoCripto) * taxa);
+
+    return {
+      rendimentoEnglobado: rendimentoEnglobadoObrigatorio + rendimentoEnglobadoOpcional,
+      coletaEspecial: coletaEspecialOpcional,
+      taxaEspecial: taxa,
+      // Para o crédito de imposto por dupla tributação: a parte sempre englobada (imóveis +
+      // outros obrigatórios) e a parte mobiliária/cripto, separadas por estarem sujeitas a
+      // tratamentos diferentes (uma sempre englobada, a outra por opção).
+      obrigatorio: { rendimentoLiquido: rendimentoEnglobadoObrigatorio, impostoEstrangeiro: impostoEstrangeiroObrigatorio, englobado: true },
+      opcional: {
+        rendimentoLiquido: rendimentoMobiliariaPositivo,
+        impostoEstrangeiro: impostoMobiliaria,
+        englobado: optaEnglobamentoMobiliaria,
+        taxaEspecial: taxa
+      },
+      cripto: {
+        rendimentoLiquido: Math.max(0, saldoCripto),
+        impostoEstrangeiro: impostoCripto,
+        englobado: optaEnglobamentoCripto,
+        taxaEspecial: taxa
+      }
+    };
+  }
+
+  // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional — o
+  // menor entre o imposto pago no estrangeiro e a fração da coleta portuguesa correspondente
+  // a esse rendimento (coleta especial à taxa própria, se tributado autonomamente; fração
+  // proporcional da coleta geral, se englobado). `entradas`: [{ label, rendimentoLiquido,
+  // impostoEstrangeiro, englobado, taxaEspecial }]. Simplificação: agregado por categoria,
+  // sem o limite adicional por convenção (art.º 81.º, n.º 2) nem a distinção isenção/crédito
+  // por convenção aplicável (n.ºs 9/10) — ver nota nos parâmetros.
+  function calcularCreditoImpostoEstrangeiro(entradas, coletaBruta, rendimentoColetavel) {
+    const detalhe = (entradas || [])
+      .filter(e => e.rendimentoLiquido > 0.005 && e.impostoEstrangeiro > 0.005)
+      .map(e => {
+        const impostoPT = e.englobado
+          ? (rendimentoColetavel > 0 ? coletaBruta * (e.rendimentoLiquido / rendimentoColetavel) : 0)
+          : e.rendimentoLiquido * (e.taxaEspecial || 0);
+        const credito = Math.min(e.impostoEstrangeiro, impostoPT);
+        return { label: e.label, rendimentoLiquido: e.rendimentoLiquido, impostoEstrangeiro: e.impostoEstrangeiro, impostoPT, credito };
+      });
+    const totalCredito = detalhe.reduce((acc, d) => acc + d.credito, 0);
+    return { detalhe, totalCredito };
+  }
+
   function deducaoPorDependentes(dependentes, parametros) {
     return dependentes.reduce((total, dep, idx) => {
       let valor = idx === 0
@@ -796,13 +1026,15 @@
     }, 0);
   }
 
-  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, despesasEFatura, parametros }) {
+  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
     const categoriaBPreJovem = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, anexoA.regimesEspeciais, parametros);
+    const anexoJCategoriaAH = processarAnexoJCategoriaAH(anexoJ);
     const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros,
-      { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem });
+      { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem },
+      anexoJCategoriaAH);
     const isencaoIrsJovemB = (categoriaA.porTitular[categoriaBPreJovem.titular] || {}).isencaoIrsJovemExterna || 0;
     const categoriaB = {
       ...categoriaBPreJovem,
@@ -815,21 +1047,34 @@
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
 
+    const anexoJCategoriaB = processarAnexoJCategoriaB(anexoJ, parametros);
+    const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
+    const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
+    const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
+
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
     // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
     // vitalícias, deficiência, IRS Jovem) e da dedução específica, apuradas por titular
-    // (`processarCategoriaA`); a de categoria B já vem líquida do coeficiente/acréscimo. A
-    // Categoria E só entra aqui quando se opta pelo englobamento (senão é tributada à parte,
-    // na coleta especial abaixo, tal como a pensão de alimentos do código 405 do Anexo A). A
-    // Categoria G (mais-valias dos Quadros 4 e 7 do Anexo G) entra sempre por englobamento,
-    // já com a exclusão de 50% aplicada; a parte "mobiliária" (Quadros 6/8/9/10/11B/13/14/18)
-    // só entra aqui quando se opta pelo englobamento do Quadro 15 (senão é tributada à parte,
-    // na coleta especial abaixo, tal como a Categoria E). A exclusão de propriedade
+    // (`processarCategoriaA`, já incluindo o trabalho dependente/pensões do Anexo J); a de
+    // categoria B já vem líquida do coeficiente/acréscimo (mais o rendimento empresarial do
+    // Anexo J, já com o seu próprio coeficiente aplicado). A Categoria E só entra aqui quando
+    // se opta pelo englobamento (senão é tributada à parte, na coleta especial abaixo, tal
+    // como a pensão de alimentos do código 405 do Anexo A) — o mesmo para a parcela de
+    // capitais do estrangeiro (Anexo J, Quadro 8). A Categoria G (mais-valias dos Quadros 4 e
+    // 7 do Anexo G) entra sempre por englobamento, já com a exclusão de 50% aplicada; a parte
+    // "mobiliária" (Quadros 6/8/9/10/11B/13/14/18) só entra aqui quando se opta pelo
+    // englobamento do Quadro 15 (senão é tributada à parte, na coleta especial abaixo, tal
+    // como a Categoria E) — o Anexo J, Quadro 9, segue a mesma lógica por sub-quadro (imóveis
+    // e outros obrigatórios sempre englobados; partes sociais/outros e criptoativos, por
+    // opção). A Categoria F do estrangeiro (Anexo J, Quadro 7 — sem equivalente nacional
+    // nesta aplicação) segue o mesmo padrão da Categoria E. A exclusão de propriedade
     // intelectual (Anexo H, Quadro 5, art.º 58.º EBF) reduz diretamente este total, por já
     // estar incluída, em bruto, noutra categoria da declaração.
     const rendimentoGlobal = Math.max(0, categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado -
-      exclusaoPropIntelectualH.exclusao);
+      exclusaoPropIntelectualH.exclusao +
+      anexoJCategoriaB.rendimentoTributavel + anexoJCategoriaF.rendimentoEnglobado + anexoJCategoriaE.rendimentoEnglobado +
+      anexoJCategoriaG.rendimentoEnglobado);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
@@ -849,10 +1094,30 @@
     // código 405 do Anexo A (art.º 72.º, n.º 9, quando não há opção pelo englobamento)
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
-    const coletaLiquida = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
-      categoriaGMobiliaria.coletaEspecial;
+    const coletaLiquidaAntesCredito = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
+      categoriaGMobiliaria.coletaEspecial + anexoJCategoriaF.coletaEspecial + anexoJCategoriaE.coletaEspecial + anexoJCategoriaG.coletaEspecial;
 
-    const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes;
+    // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional —
+    // ver `calcularCreditoImpostoEstrangeiro`. O rendimento líquido da Categoria A/H do
+    // estrangeiro é aproximado pela mesma proporção líquido/bruto apurada para o titular
+    // dono do Anexo J (a dedução específica é comum a todo o rendimento desse titular, não
+    // discriminável por origem geográfica).
+    const titularAH = categoriaA.porTitular[anexoJCategoriaAH.titular] || { bruto: 0, liquido: 0 };
+    const fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
+    const creditoImposto = calcularCreditoImpostoEstrangeiro([
+      { label: "Categoria A/H (trabalho dependente e pensões)", rendimentoLiquido: anexoJCategoriaAH.bruto * fatorLiquidoAH, impostoEstrangeiro: anexoJCategoriaAH.impostoEstrangeiro, englobado: true },
+      { label: "Categoria B (empresarial/profissional)", rendimentoLiquido: anexoJCategoriaB.rendimentoTributavel, impostoEstrangeiro: anexoJCategoriaB.impostoEstrangeiro, englobado: true },
+      { label: "Categoria F (predial)", rendimentoLiquido: anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaF.impostoEstrangeiro, englobado: anexoJCategoriaF.optaEnglobamento, taxaEspecial: anexoJCategoriaF.taxaEspecial },
+      { label: "Categoria E (capitais)", rendimentoLiquido: anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: anexoJCategoriaE.impostoEstrangeiro, englobado: anexoJCategoriaE.optaEnglobamento, taxaEspecial: anexoJCategoriaE.taxaEspecial },
+      { label: "Categoria G — imóveis e outros incrementos obrigatórios", rendimentoLiquido: anexoJCategoriaG.obrigatorio.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.obrigatorio.impostoEstrangeiro, englobado: true },
+      { label: "Categoria G — partes sociais e outros incrementos", rendimentoLiquido: anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: anexoJCategoriaG.opcional.englobado, taxaEspecial: anexoJCategoriaG.opcional.taxaEspecial },
+      { label: "Categoria G — criptoativos", rendimentoLiquido: anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: anexoJCategoriaG.cripto.englobado, taxaEspecial: anexoJCategoriaG.cripto.taxaEspecial }
+    ], coletaBruta, rendimentoColetavel);
+
+    const coletaLiquida = Math.max(0, coletaLiquidaAntesCredito - creditoImposto.totalCredito);
+
+    const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes +
+      anexoJCategoriaAH.retencoes + anexoJCategoriaB.retencoes + anexoJCategoriaE.retencoes;
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
     const retencoesTotais = retencoesFonte + pagamentosPorConta;
     const resultado = retencoesTotais - coletaLiquida; // positivo = reembolso, negativo = a pagar
@@ -875,6 +1140,12 @@
       categoriaGQuadro07,
       categoriaGMobiliaria,
       exclusaoPropIntelectualH,
+      anexoJCategoriaAH,
+      anexoJCategoriaB,
+      anexoJCategoriaF,
+      anexoJCategoriaE,
+      anexoJCategoriaG,
+      creditoImposto,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -908,6 +1179,12 @@
     calcularDeducaoPensoesAlimentos,
     calcularDeducaoBeneficiosDeficiencia,
     calcularExclusaoPropriedadeIntelectualAnexoH,
+    processarAnexoJCategoriaAH,
+    processarAnexoJCategoriaB,
+    processarAnexoJCategoriaF,
+    processarAnexoJCategoriaE,
+    processarAnexoJCategoriaG,
+    calcularCreditoImpostoEstrangeiro,
     aplicarEscaloes,
     deducaoPorDependentes,
     calcularEstimativa

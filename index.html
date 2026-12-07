@@ -1747,14 +1747,16 @@ indicares, assume-se o escalão mais baixo.</small></p>
 <h2>Anexo J — Rendimentos Obtidos no Estrangeiro</h2>
 <p class="aviso-topo">
   Este anexo tem 11 quadros (espelha as categorias A/H/B/F/E/G do território português, mas
-  para rendimentos obtidos fora de Portugal). Por agora estão implementados o Quadro 3A
-  (identificação do titular), o Quadro 4 (trabalho dependente, Categoria A), o Quadro 5
-  (pensões, Categoria H), o Quadro 6 (empresariais/profissionais, Categoria B), o Quadro 7
-  (prediais, Categoria F), o Quadro 8 (capitais, Categoria E), o Quadro 9 (mais-valias e
-  outros incrementos patrimoniais, Categoria G) e o Quadro 11 (contas no estrangeiro) —
-  nomes de campo confirmados contra um exemplo real. O Quadro 10 (rendimentos de anos
-  anteriores) ainda não tem interface própria; se importares uma declaração com dados
-  nesse quadro, ficam preservados tal como estavam.
+  para rendimentos obtidos fora de Portugal), todos com interface própria. A maioria já
+  entra no cálculo da estimativa: Quadro 4 (trabalho dependente) e Quadro 5 (pensões) somam-se
+  à Categoria A nacional; Quadro 6 (empresarial/profissional) à Categoria B; Quadro 7
+  (prediais) tem motor próprio — esta aplicação não tem um "Anexo F" nacional; Quadro 8
+  (capitais) e Quadro 9 (mais-valias/incrementos patrimoniais, incluindo criptoativos)
+  seguem o mesmo padrão da Categoria E/G nacionais. Todos dão direito a crédito de imposto
+  por dupla tributação internacional (art.º 81.º CIRS). Indica a quem pertence este anexo
+  (sujeito passivo A ou B) logo abaixo, no Quadro 3A. <strong>Fica fora do cálculo</strong>:
+  Quadro 10 (rendimentos de anos anteriores) e as informações complementares dos Quadros
+  4C/5C/6B — continuam capturadas e exportadas, sem efeito na estimativa.
 </p>
 
 <details class="quadro" open><summary>Identificação do titular do rendimento (Quadro 3A)</summary>
@@ -1763,6 +1765,15 @@ indicares, assume-se o escalão mais baixo.</small></p>
   <div><label>Nacionalidade 1 <small class="hint">(campo 04)</small></label><input id="aj03Nac1" size="4"></div>
   <div><label>Nacionalidade 2 <small class="hint">(campo 05)</small></label><input id="aj03Nac2" size="4"></div>
   <div><label>Nacionalidade 3 <small class="hint">(campo 06)</small></label><input id="aj03Nac3" size="4"></div>
+</div>
+<p class="aviso-topo">
+  O titular acima é o NIF oficial exportado no XML; para o cálculo da estimativa, indica
+  também a quem este anexo pertence (A ou B) — campo só de apoio ao cálculo, não exportado.
+</p>
+<div class="row">
+  <div><label>Titular deste anexo, para efeitos de cálculo</label>
+    <select id="ajTitularCalc"><option value="A">Sujeito passivo A</option><option value="B">Sujeito passivo B</option></select>
+  </div>
 </div>
 
 </details>
@@ -6368,6 +6379,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
 
   function lerAnexoJ() {
     const titularNif = document.getElementById("aj03Titular").value || undefined;
+    const titularCalc = document.getElementById("ajTitularCalc").value || "A";
     const nacionalidades = [
       document.getElementById("aj03Nac1").value,
       document.getElementById("aj03Nac2").value,
@@ -6450,7 +6462,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const temDados = titularNif || nacionalidades.length || quadro04 || quadro05 || quadro06 || quadro07 || quadro08 || quadro09 || quadro10 || quadro11;
     if (!temDados) return undefined;
 
-    return { titularNif, nacionalidades, quadro04, quadro05, quadro06, quadro07, quadro08, quadro09, quadro10, quadro11 };
+    return { titularNif, titularCalc, nacionalidades, quadro04, quadro05, quadro06, quadro07, quadro08, quadro09, quadro10, quadro11 };
   }
 
   window.adicionarLinhaAnexoL04A = function () {
@@ -6766,7 +6778,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const anexoH = lerAnexoH();
     const anexoJ = lerAnexoJ();
     const despesasEFatura = lerDespesasEFatura();
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, despesasEFatura, parametros });
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, despesasEFatura, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;
