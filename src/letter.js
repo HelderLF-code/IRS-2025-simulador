@@ -254,6 +254,14 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const temAnexoJ = temAnexoJCategoriaAH || temAnexoJCategoriaB || temAnexoJCategoriaF || temAnexoJCategoriaE || temAnexoJCategoriaG;
   const creditoImposto = resultado.creditoImposto || {};
   const temCreditoImposto = creditoImposto.totalCredito > 0.005;
+  const isencaoAnexoL = resultado.isencaoAnexoL || {};
+  const temAlgumaCategoriaNaoIsenta = (temAnexoJCategoriaAH && !isencaoAnexoL.isentoAH) ||
+    (temAnexoJCategoriaB && !isencaoAnexoL.isentoB) || (temAnexoJCategoriaF && !isencaoAnexoL.isentoF) ||
+    (temAnexoJCategoriaE && !isencaoAnexoL.isentoE) || (temAnexoJCategoriaG && !isencaoAnexoL.isentoG);
+  const ificiNacional = resultado.ificiNacional || {};
+  const temIficiNacional = ificiNacional.coletaEspecial > 0.005;
+  const rendimentoIsentoEstrangeiro = resultado.rendimentoIsentoEstrangeiro || {};
+  const temRendimentoIsentoEstrangeiro = rendimentoIsentoEstrangeiro.total > 0.005;
 
   // Discriminação por origem (nota opcional em cada linha de rendimento) — só para
   // informação do cliente, não altera nenhum valor calculado.
@@ -319,8 +327,8 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
 
   <h2>Rendimentos</h2>
   <table>
-    ${(resultado.rendimentoBrutoA || temAnexoJCategoriaAH) ? `
-    ${linha("Categoria A — rendimento bruto (trabalho/pensões)", resultado.rendimentoBrutoA + anexoJCategoriaAH.bruto)}
+    ${(resultado.rendimentoBrutoA || (temAnexoJCategoriaAH && !isencaoAnexoL.isentoAH)) ? `
+    ${linha("Categoria A — rendimento bruto (trabalho/pensões)", resultado.rendimentoBrutoA + (isencaoAnexoL.isentoAH ? 0 : anexoJCategoriaAH.bruto))}
     ${linha("Categoria A — dedução específica", -resultado.deducaoEspecifica)}` : ""}
     ${temCategoriaB ? `
     ${linha("Categoria B — rendimento bruto (regime simplificado)", resultado.rendimentoBrutoB)}
@@ -334,10 +342,11 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGMobiliaria ? (categoriaGMobiliaria.optaEnglobamento
       ? linha("Categoria G — mais-valias mobiliárias/criptoativos englobadas", rendimentoGMobiliaria)
       : linha("Categoria G — mais-valias mobiliárias/criptoativos sujeitas a taxa especial", rendimentoGMobiliaria)) : ""}
-    ${temAnexoJCategoriaB ? linha("Categoria B — rendimento do estrangeiro (Anexo J)", anexoJCategoriaB.rendimentoTributavel) : ""}
-    ${temAnexoJCategoriaF ? linha("Categoria F — rendimento predial do estrangeiro (Anexo J)", anexoJCategoriaF.rendimentoLiquido) : ""}
-    ${temAnexoJCategoriaE ? linha("Categoria E — rendimento de capitais do estrangeiro (Anexo J)", anexoJCategoriaE.rendimentoBruto) : ""}
-    ${temAnexoJCategoriaG ? linha("Categoria G — mais-valias do estrangeiro (Anexo J)", rendimentoAnexoJCategoriaG) : ""}
+    ${temAnexoJCategoriaB && !isencaoAnexoL.isentoB ? linha("Categoria B — rendimento do estrangeiro (Anexo J)", anexoJCategoriaB.rendimentoTributavel) : ""}
+    ${temAnexoJCategoriaF && !isencaoAnexoL.isentoF ? linha("Categoria F — rendimento predial do estrangeiro (Anexo J)", anexoJCategoriaF.rendimentoLiquido) : ""}
+    ${temAnexoJCategoriaE && !isencaoAnexoL.isentoE ? linha("Categoria E — rendimento de capitais do estrangeiro (Anexo J)", anexoJCategoriaE.rendimentoBruto) : ""}
+    ${temAnexoJCategoriaG && !isencaoAnexoL.isentoG ? linha("Categoria G — mais-valias do estrangeiro (Anexo J)", rendimentoAnexoJCategoriaG) : ""}
+    ${temRendimentoIsentoEstrangeiro ? linha("Rendimentos do estrangeiro isentos, com progressividade (RNH/IFICI — Anexo L)", rendimentoIsentoEstrangeiro.total) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
   ${notaExclusoesA}
@@ -386,13 +395,27 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${temExclusaoPropIntelectualH ? `<p class="nota">O rendimento global já reflete uma exclusão de
   ${formatarMoeda(exclusaoPropIntelectualH.exclusao)} € de propriedade intelectual (Anexo H, Quadro 5),
   que só conta por 50% no englobamento, com teto de 10.000,00 € (art.º 58.º do EBF).</p>` : ""}
-  ${temAnexoJCategoriaAH ? `<p class="nota">O rendimento da Categoria A inclui ${formatarMoeda(anexoJCategoriaAH.bruto)} €
+  ${temAnexoJCategoriaAH && !isencaoAnexoL.isentoAH ? `<p class="nota">O rendimento da Categoria A inclui ${formatarMoeda(anexoJCategoriaAH.bruto)} €
   de trabalho dependente e/ou pensões obtidos no estrangeiro (Anexo J).</p>` : ""}
-  ${temAnexoJ ? `<p class="nota">Os rendimentos do estrangeiro (Anexo J) dão direito a um crédito de imposto por
-  dupla tributação jurídica internacional (art.º 81.º do CIRS) — o menor entre o imposto pago no estrangeiro e a
-  parte do imposto português correspondente a esse rendimento, por categoria. Simplificação: sem o limite
-  adicional por convenção para evitar a dupla tributação (quando exista) nem a distinção entre os métodos de
-  isenção ou crédito consoante a convenção aplicável a cada país — assume-se sempre o método do crédito.</p>` : ""}
+  ${temAlgumaCategoriaNaoIsenta ? `<p class="nota">Os rendimentos do estrangeiro (Anexo J) não isentos dão direito
+  a um crédito de imposto por dupla tributação jurídica internacional (art.º 81.º do CIRS) — o menor entre o
+  imposto pago no estrangeiro e a parte do imposto português correspondente a esse rendimento, por categoria.
+  Simplificação: sem o limite adicional por convenção para evitar a dupla tributação (quando exista) nem a
+  distinção entre os métodos de isenção ou crédito consoante a convenção aplicável a cada país — assume-se
+  sempre o método do crédito.</p>` : ""}
+  ${temRendimentoIsentoEstrangeiro ? `<p class="nota">Os rendimentos do estrangeiro isentos (Anexo L — residente
+  não habitual ou incentivo fiscal à investigação científica e inovação) não entram na coleta, mas contam para
+  determinar a taxa aplicada ao restante rendimento coletável (isenção com progressividade, art.º 81.º,
+  n.ºs 4/7/9, do CIRS) — aproximação pela taxa média, resultando numa taxa efetiva de
+  ${(resultado.taxaMediaProgressividade * 100).toFixed(2)}% sobre o rendimento coletável. Para o residente não
+  habitual, cobre apenas as Categorias A/B/H (Quadros 5A/5B do Anexo L); para o incentivo fiscal à investigação
+  científica e inovação, cobre também as Categorias E/F/G (art.º 81.º, n.º 4). Assume-se a elegibilidade
+  declarada pelo utilizador, sem verificar as condições de tributação no outro Estado.</p>` : ""}
+  ${temIficiNacional ? `<p class="nota">O rendimento líquido qualificado do regime do incentivo fiscal à
+  investigação científica e inovação (Anexo L, Quadro 4A/4B — já incluído, em bruto, nas Categorias A/B) é
+  tributado à parte, à taxa especial de ${(ificiNacional.taxaEspecial * 100).toFixed(0)}% (art.º 58.º-A do EBF),
+  salvo opção pelo englobamento (Quadro 7). O rendimento líquido é aproximado pela mesma proporção líquido/bruto
+  da categoria a que pertence.</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
   <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta
@@ -415,9 +438,10 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento
       ? linha("Coleta especial (Categoria G — mobiliárias/criptoativos)", categoriaGMobiliaria.coletaEspecial)
       : ""}
-    ${temAnexoJCategoriaF && !anexoJCategoriaF.optaEnglobamento ? linha("Coleta especial (Categoria F, estrangeiro — Anexo J)", anexoJCategoriaF.coletaEspecial) : ""}
-    ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento ? linha("Coleta especial (Categoria E, estrangeiro — Anexo J)", anexoJCategoriaE.coletaEspecial) : ""}
-    ${anexoJCategoriaG.coletaEspecial > 0.005 ? linha("Coleta especial (Categoria G, estrangeiro — Anexo J)", anexoJCategoriaG.coletaEspecial) : ""}
+    ${temAnexoJCategoriaF && !anexoJCategoriaF.optaEnglobamento && !isencaoAnexoL.isentoF ? linha("Coleta especial (Categoria F, estrangeiro — Anexo J)", anexoJCategoriaF.coletaEspecial) : ""}
+    ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento && !isencaoAnexoL.isentoE ? linha("Coleta especial (Categoria E, estrangeiro — Anexo J)", anexoJCategoriaE.coletaEspecial) : ""}
+    ${anexoJCategoriaG.coletaEspecial > 0.005 && !isencaoAnexoL.isentoG ? linha("Coleta especial (Categoria G, estrangeiro — Anexo J)", anexoJCategoriaG.coletaEspecial) : ""}
+    ${temIficiNacional ? linha("Coleta especial (Categoria A/B, regime IFICI — Anexo L)", ificiNacional.coletaEspecial) : ""}
     ${temCreditoImposto ? linha("Crédito de imposto por dupla tributação internacional (Anexo J)", -creditoImposto.totalCredito) : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>

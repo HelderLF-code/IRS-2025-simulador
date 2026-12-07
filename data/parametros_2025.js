@@ -248,6 +248,10 @@ const PARAMETROS_2025 = {
   // não implementado) nem a distinção de método isenção/crédito por convenção aplicável
   // (n.ºs 9/10 — assume-se sempre o método do crédito, o mais comum na ausência de confirmação
   // da convenção aplicável a cada país).
+  // Art.º 58.º-A do EBF (IFICI): taxa especial de 20% sobre o rendimento líquido das
+  // Categorias A e B auferido no âmbito da atividade qualificada (Anexo L, Quadro 4A/4B),
+  // com opção pelo englobamento (Quadro 7).
+  taxaIFICICategoriaAB: 0.20,
   // Coeficientes de desvalorização da moeda a aplicar aos bens e direitos alienados durante
   // o ano de 2025 (Portaria n.º 382/2025/1, de 11 de novembro — art.ºs 47.º do CIRC e 50.º
   // do CIRS). Usados na correção monetária do valor de aquisição de imóveis (Anexo G,

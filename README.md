@@ -308,8 +308,35 @@ regenerar o `simulador-irs.html`.
   "AnexoLq06B01" com o valor "1"), ficando o campo da opção não escolhida simplesmente
   ausente — confirmado contra um exemplo real para vários desses campos; os restantes da
   mesma família seguem o mesmo padrão por simetria direta, mas não foram vistos preenchidos
-  no exemplo. Nomes de campo confirmados contra um exemplo real. O cálculo da estimativa
-  ainda não tem em conta nenhum dos regimes deste anexo.
+  no exemplo. Nomes de campo confirmados contra um exemplo real. Campo calc-only
+  `alTitularCalc` (A/B, não exportado, à imagem de `ajTitularCalc` do Anexo J) indica a quem
+  este anexo pertence para efeitos de cruzamento com o Anexo J. Cálculo: (1) IFICI — taxa
+  especial de 20% (art.º 58.º-A, n.º 2, do EBF) sobre o rendimento líquido aproximado das
+  Categorias A/B nacionais já cruzadas no Quadro 4A/4B (a mesma proporção líquido/bruto do
+  titular, em Categoria A, ou da atividade modelada no Anexo B, em Categoria B — só há uma
+  por declaração nesta aplicação), com opção pelo englobamento no Quadro 7; exclui-se do
+  rendimento global a parte não englobada. (2) Isenção com progressividade dos rendimentos
+  do estrangeiro (Anexo J) do titular correspondente — o rendimento isento não entra na
+  coleta, mas conta para a taxa aplicada ao resto do rendimento coletável, por uma
+  aproximação pela taxa média (técnica "exemption with progression" da OCDE, não a fórmula
+  mais intrincada do art.º 22.º, n.º 7, por risco de má implementação). Para RNH (art.º
+  81.º, n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório), cobre apenas
+  as Categorias A/B/H (Quadros 5A/5B), de forma incondicional e confiando na elegibilidade
+  declarada pelo utilizador (sem verificar as condições de tributação no outro Estado por
+  convenção); as Categorias E/F/G continuam no percurso normal do Anexo J (crédito de
+  imposto). Para IFICI (art.º 81.º, n.º 4, redação atual), cobre as Categorias A/B/E/F/G —
+  como o texto da norma não exige ligação à atividade qualificada e o Anexo L não tem
+  tabela de cruzamento própria para o estrangeiro do IFICI, trata-se todo o Anexo J do
+  titular correspondente como isento. Em ambos os casos, a Categoria A/H isenta é excluída
+  da fusão com a Categoria A nacional desse titular (deixa de passar pelo 5.º parâmetro de
+  `processarCategoriaA`) e as restantes categorias isentas ficam fora do englobamento, da
+  coleta especial e do crédito de imposto. Confirmou-se por pesquisa datada que a taxa fixa
+  de 20% para atividades de elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) e o
+  "novo regime do n.º 12 do art.º 72.º" (pensões RNH desde 2020, Quadro 6B) estão ambos
+  "(Revogado.)" na redação em vigor para 2025 — sem efeito de cálculo a implementar para
+  esses dois casos. Ficam fora do cálculo: Quadros 4C/4D (contabilidade organizada/
+  rendimentos imputados — sem Anexo C/D nesta aplicação), Quadro 6C (eliminação da dupla
+  tributação por convenção) e o Quadro 6B acima referido.
 - Cálculo: Categoria A/H (dedução específica — maior valor entre 8,54×IAS, art.º 25.º,
   n.º 1, al. a) e n.º 2, do CIRS, e as contribuições obrigatórias efetivamente descontadas
   — aplicada **por titular** (sujeito passivo A, B e cada dependente com rendimento próprio
@@ -623,18 +650,15 @@ perda de informação.
 6. **Anexo J — confirmar os nomes de campo do Quadro 10** (rendimentos de anos anteriores,
    regime do art.º 74.º CIRS) contra um exemplo real preenchido — implementado por
    extrapolação a partir do padrão confirmado do Quadro 14 do Anexo G (ver nota acima),
-   porque o único exemplo disponível tem este quadro vazio. Todos os 11 quadros do Anexo J
-   têm agora interface própria, mas nenhum ainda entra na estimativa — o crédito de imposto
-   por dupla tributação internacional (art.º 81.º CIRS) também ainda não está implementado.
-   O Anexo L (RNH/IFICI) está na mesma situação: os 7 quadros têm interface própria, mas
-   nenhum ainda entra na estimativa.
-   O Quadro 5A (código H03 — pensões de alimentos) e o Quadro 7B
-   (rendimentos prediais) têm taxas autónomas confirmadas (20% e 28%, respetivamente, art.º
-   72.º CIRS); o Quadro 8B (rendimentos de capitais, quando não se opta pelo englobamento)
-   remete para as taxas liberatórias do art.º 71.º CIRS, que variam por tipo de rendimento
-   (código) e ainda não foram confirmadas uma a uma — ao contrário de outras taxas autónomas
-   pendentes no Anexo G (Quadros 4A/4C) — bons candidatos
-   para quando se avançar com o cálculo deste anexo.
+   porque o único exemplo disponível tem este quadro vazio. Continua só registado no XML,
+   sem entrar no cálculo (ver secção "Anexo J" acima para o que já entra). O Anexo L
+   (RNH/IFICI) já tem a taxa especial do IFICI e a isenção com progressividade do
+   estrangeiro (ver secção "Anexo L" acima); ficam por confirmar as taxas liberatórias do
+   art.º 71.º CIRS que o Quadro 8B do Anexo J usa por omissão quando não se opta pelo
+   englobamento dos capitais (28%, igual à Categoria E nacional) — variam por tipo de
+   rendimento (código) e ainda não foram confirmadas uma a uma, ao contrário de outras taxas
+   autónomas já confirmadas (Quadro 5A código H03, pensões de alimentos a 20%; Quadro 7B,
+   rendimentos prediais a 28%).
 7. **Parâmetros fiscais em `data/parametros_2025.js`** (escalões, IAS, deduções) são a
    melhor estimativa disponível — devem ser confirmados contra a Tabela de Retenção/OE2025
    antes de qualquer estimativa ser entregue a um cliente real.

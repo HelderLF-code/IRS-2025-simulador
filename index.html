@@ -2292,8 +2292,17 @@ indicares, assume-se o escalão mais baixo.</small></p>
 <p class="aviso-topo">
   Para titulares com o estatuto de residente não habitual (RNH) ou beneficiários do regime
   de incentivo fiscal à investigação científica e inovação (IFICI, art.º 58.º-A EBF).
-  Captura e exportação XML completas (nomes de campo confirmados contra um exemplo real);
-  o cálculo da estimativa ainda não tem em conta os regimes deste anexo.
+  Captura e exportação XML completas (nomes de campo confirmados contra um exemplo real).
+  O cálculo da estimativa já tem em conta: a taxa especial de 20% do IFICI sobre o rendimento
+  líquido aproximado das Categorias A/B nacionais (Quadro 4A/4B, com opção pelo englobamento
+  no Quadro 7); e a isenção com progressividade dos rendimentos do estrangeiro — RNH, apenas
+  Categorias A/B/H (regime transitório, de forma incondicional, confiando na elegibilidade
+  declarada); IFICI, Categorias A/B/E/F/G (art.º 81.º, n.º 4), aplicada a todo o Anexo J do
+  titular correspondente, por não existir no Anexo L uma tabela de cruzamento específica do
+  IFICI para o estrangeiro. Fica fora do cálculo: os Quadros 4C/4D (contabilidade organizada/
+  rendimentos imputados — sem Anexo C/D nesta aplicação), as condições específicas por
+  convenção (Quadro 6C) e o regime transitório do n.º 12 do art.º 72.º (Quadro 6B — já
+  revogado para 2025).
 </p>
 
 <details class="quadro" open><summary>Regime (Quadro 1)</summary>
@@ -2309,6 +2318,15 @@ indicares, assume-se o escalão mais baixo.</small></p>
   <div><label>NIF do titular <small class="hint">(campo 03 — em branco assume o sujeito passivo A)</small></label><input id="alTitular" size="10"></div>
   <div><label>Obteve o estatuto de RNH até 31/12/2019? <small class="hint">(campos 04/05, só se exerce atividade de elevado valor acrescentado)</small></label>
     <select id="alObteveRNHAte2019"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+</div>
+<p class="aviso-topo">
+  O titular acima é o NIF oficial exportado no XML; para o cálculo da estimativa, indica
+  também a quem este anexo pertence (A ou B) — campo só de apoio ao cálculo, não exportado.
+</p>
+<div class="row">
+  <div><label>Titular deste anexo, para efeitos de cálculo</label>
+    <select id="alTitularCalc"><option value="A">Sujeito passivo A</option><option value="B">Sujeito passivo B</option></select>
   </div>
 </div>
 
@@ -6642,6 +6660,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
   function lerAnexoL() {
     const regime = document.getElementById("alRegime").value || undefined;
     const titularNif = document.getElementById("alTitular").value || undefined;
+    const titularCalc = document.getElementById("alTitularCalc").value || "A";
     const obteveRNHValor = document.getElementById("alObteveRNHAte2019").value;
     const obteveEstatutoRNHAte2019 = obteveRNHValor === "" ? undefined : obteveRNHValor === "S";
 
@@ -6689,7 +6708,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       quadro04 || quadro05 || quadro06 || quadro07;
     if (!temDados) return undefined;
 
-    return { regime, titularNif, obteveEstatutoRNHAte2019, quadro04, quadro05, quadro06, quadro07 };
+    return { regime, titularNif, titularCalc, obteveEstatutoRNHAte2019, quadro04, quadro05, quadro06, quadro07 };
   }
 
   function lerDespesasEFatura() {
@@ -6777,8 +6796,9 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const anexoG = lerAnexoG();
     const anexoH = lerAnexoH();
     const anexoJ = lerAnexoJ();
+    const anexoL = lerAnexoL();
     const despesasEFatura = lerDespesasEFatura();
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, despesasEFatura, parametros });
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, anexoL, despesasEFatura, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;

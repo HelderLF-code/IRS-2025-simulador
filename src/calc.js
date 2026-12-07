@@ -1014,6 +1014,81 @@
     return { detalhe, totalCredito };
   }
 
+  // Isenção com progressividade (arts. 22.º, n.ºs 4/7, 81.º, n.ºs 4/7/9, e 12.º-B, n.º 4, do
+  // CIRS): o rendimento isento não é tributado, mas conta para determinar a taxa aplicada ao
+  // restante rendimento coletável. Aproximação simplificada pela taxa média, técnica habitual
+  // da OCDE ("exemption with progression") — não a fórmula mais intrincada do art.º 22.º,
+  // n.º 7 (quociente da divisão por 2, taxa média e taxa normal), por risco de má
+  // implementação face à sua complexidade. Quando `rendimentoIsento` é 0, reduz-se
+  // exatamente ao cálculo normal (taxa média = taxa dos escalões sobre o quociente).
+  function calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisor, escaloes) {
+    const total = rendimentoColetavel + rendimentoIsento;
+    if (total <= 0) return { taxaMedia: 0, coletaBruta: 0 };
+    const quociente = total / divisor;
+    const coletaPorQuociente = aplicarEscaloes(quociente, escaloes);
+    const coletaTotalQuociente = coletaPorQuociente * divisor;
+    const taxaMedia = coletaTotalQuociente / total;
+    return { taxaMedia, coletaBruta: taxaMedia * rendimentoColetavel };
+  }
+
+  // Anexo L — IFICI (art.º 58.º-A do EBF): taxa especial de 20% sobre o rendimento líquido das
+  // Categorias A e B auferido no âmbito da atividade qualificada, com opção pelo englobamento
+  // (Quadro 7). Os Quadros 4A/4B do Anexo L são um cruzamento informativo — os montantes já
+  // estão incluídos, em bruto, nos Anexos A/B; aproxima-se o rendimento líquido qualificado
+  // pela mesma proporção líquido/bruto do titular (Categoria A, por titular) ou da atividade
+  // (Categoria B, só há uma por declaração nesta aplicação) a que pertencem, já que a dedução
+  // específica/coeficiente do regime simplificado não são discrimináveis por atividade dentro
+  // da mesma categoria. Sem efeito quando o regime não é "IFICI".
+  function processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros) {
+    const taxa = parametros.taxaIFICICategoriaAB ?? 0.20;
+    const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
+      rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
+    const l = anexoL || {};
+    if (l.regime !== "IFICI" || !l.quadro04) return vazio;
+
+    const titular = l.titularCalc === "B" ? "B" : "A";
+    const brutoA = (l.quadro04.linhasA || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+    const brutoB = (l.quadro04.linhasB || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+
+    const titularA = categoriaA.porTitular[titular] || { bruto: 0, liquido: 0 };
+    const fatorA = titularA.bruto > 0 ? titularA.liquido / titularA.bruto : 0;
+    const liquidoA = brutoA * fatorA;
+
+    const fatorB = (categoriaB.titular === titular && categoriaB.rendimentoBruto > 0)
+      ? categoriaB.rendimentoTributavel / categoriaB.rendimentoBruto : 0;
+    const liquidoB = brutoB * fatorB;
+
+    const q7 = l.quadro07 || {};
+    const optaEnglobamentoA = q7.opcaoCatA === 2;
+    const optaEnglobamentoB = q7.opcaoCatB === 4;
+
+    return {
+      brutoA, liquidoA, brutoB, liquidoB, optaEnglobamentoA, optaEnglobamentoB,
+      rendimentoExcluidoDoEnglobamento: (optaEnglobamentoA ? 0 : liquidoA) + (optaEnglobamentoB ? 0 : liquidoB),
+      coletaEspecial: (optaEnglobamentoA ? 0 : liquidoA * taxa) + (optaEnglobamentoB ? 0 : liquidoB * taxa),
+      taxaEspecial: taxa
+    };
+  }
+
+  // Anexo L — isenção dos rendimentos do estrangeiro (Anexo J) por titular: RNH (art.º 81.º,
+  // n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório, aplicado de forma
+  // simplificada e incondicional, confiando na elegibilidade declarada pelo utilizador, sem
+  // verificar as condições de tributação no outro Estado por convenção) cobre só os Quadros
+  // 5A/5B do Anexo L — Categorias A/B (trabalho dependente/empresarial, Anexo J Quadros 4/6) e
+  // H (pensões, já incluída no mesmo motor "AH"); não cobre as Categorias E/F/G (sem Quadro
+  // próprio no Anexo L para RNH). IFICI (art.º 81.º, n.º 4, redação atual) cobre todas as
+  // Categorias A/B/E/F/G do estrangeiro, sem exigir ligação à atividade qualificada no texto
+  // da norma — como o Anexo L não tem tabela de cruzamento para o rendimento do estrangeiro do
+  // IFICI, trata-se todo o Anexo J do titular correspondente como isento. Em ambos os casos,
+  // exige-se que o titular do Anexo L (`titularCalc`) corresponda ao titular do Anexo J.
+  function calcularIsencaoAnexoLEstrangeiro(anexoL, titularAnexoJ) {
+    const l = anexoL || {};
+    const titularMatch = !!l.regime && (l.titularCalc === "B" ? "B" : "A") === titularAnexoJ;
+    const isentoAH = titularMatch && (l.regime === "RNH" || l.regime === "IFICI");
+    const isentoEFG = titularMatch && l.regime === "IFICI";
+    return { titularMatch, isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
+  }
+
   function deducaoPorDependentes(dependentes, parametros) {
     return dependentes.reduce((total, dep, idx) => {
       let valor = idx === 0
@@ -1026,15 +1101,24 @@
     }, 0);
   }
 
-  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, despesasEFatura, parametros }) {
+  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, anexoL, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
     const categoriaBPreJovem = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, anexoA.regimesEspeciais, parametros);
     const anexoJCategoriaAH = processarAnexoJCategoriaAH(anexoJ);
+    const anexoJCategoriaB = processarAnexoJCategoriaB(anexoJ, parametros);
+    const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
+    const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
+    const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
+
+    // Anexo L — isenção dos rendimentos do estrangeiro (RNH/IFICI, ver
+    // `calcularIsencaoAnexoLEstrangeiro`): quando aplicável à Categoria A/H, o rendimento do
+    // Anexo J não entra na Categoria A nacional deste titular (não passa o 5.º parâmetro).
+    const isencaoAnexoL = calcularIsencaoAnexoLEstrangeiro(anexoL, anexoJCategoriaAH.titular);
     const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros,
       { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem },
-      anexoJCategoriaAH);
+      isencaoAnexoL.isentoAH ? undefined : anexoJCategoriaAH);
     const isencaoIrsJovemB = (categoriaA.porTitular[categoriaBPreJovem.titular] || {}).isencaoIrsJovemExterna || 0;
     const categoriaB = {
       ...categoriaBPreJovem,
@@ -1046,11 +1130,17 @@
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
+    const ificiNacional = processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros);
 
-    const anexoJCategoriaB = processarAnexoJCategoriaB(anexoJ, parametros);
-    const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
-    const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
-    const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
+    // Parcelas do Anexo J que entram no englobamento/coleta especial — 0 quando isentas
+    // (RNH/IFICI, Anexo L) em vez de seguirem o percurso normal (crédito de imposto).
+    const anexoJBEnglobavel = isencaoAnexoL.isentoB ? 0 : anexoJCategoriaB.rendimentoTributavel;
+    const anexoJFEnglobavel = isencaoAnexoL.isentoF ? 0 : anexoJCategoriaF.rendimentoEnglobado;
+    const anexoJEEnglobavel = isencaoAnexoL.isentoE ? 0 : anexoJCategoriaE.rendimentoEnglobado;
+    const anexoJGEnglobavel = isencaoAnexoL.isentoG ? 0 : anexoJCategoriaG.rendimentoEnglobado;
+    const anexoJFColetaEspecial = isencaoAnexoL.isentoF ? 0 : anexoJCategoriaF.coletaEspecial;
+    const anexoJEColetaEspecial = isencaoAnexoL.isentoE ? 0 : anexoJCategoriaE.coletaEspecial;
+    const anexoJGColetaEspecial = isencaoAnexoL.isentoG ? 0 : anexoJCategoriaG.coletaEspecial;
 
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
     // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
@@ -1072,9 +1162,8 @@
     // estar incluída, em bruto, noutra categoria da declaração.
     const rendimentoGlobal = Math.max(0, categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado -
-      exclusaoPropIntelectualH.exclusao +
-      anexoJCategoriaB.rendimentoTributavel + anexoJCategoriaF.rendimentoEnglobado + anexoJCategoriaE.rendimentoEnglobado +
-      anexoJCategoriaG.rendimentoEnglobado);
+      exclusaoPropIntelectualH.exclusao - ificiNacional.rendimentoExcluidoDoEnglobamento +
+      anexoJBEnglobavel + anexoJFEnglobavel + anexoJEEnglobavel + anexoJGEnglobavel);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
     const divisor = agregado.tributacaoConjunta
@@ -1082,9 +1171,25 @@
       : parametros.quocienteConjugal.divisorOutros;
 
     const rendimentoColetavel = rendimentoLiquido;
-    const quociente = rendimentoColetavel / divisor;
-    const coletaPorQuociente = aplicarEscaloes(quociente, parametros.escaloesIRS);
-    const coletaBruta = coletaPorQuociente * divisor;
+    // Rendimentos isentos do estrangeiro (RNH/IFICI, Anexo L) que, não entrando na coleta,
+    // ainda contam para a taxa aplicada ao resto do rendimento coletável (isenção com
+    // progressividade — ver `calcularIsencaoComProgressividade`). Aproxima-se o rendimento
+    // líquido da Categoria A/H isenta pela mesma proporção líquido/bruto do titular (já sem
+    // essa parcela, por não ter sido passada a `processarCategoriaA`) — a mesma proporção
+    // usada mais abaixo para o crédito de imposto quando não há isenção.
+    const titularAH = categoriaA.porTitular[anexoJCategoriaAH.titular] || { bruto: 0, liquido: 0 };
+    const fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
+    const rendimentoIsentoAH = isencaoAnexoL.isentoAH ? anexoJCategoriaAH.bruto * fatorLiquidoAH : 0;
+    const rendimentoIsentoB = isencaoAnexoL.isentoB ? anexoJCategoriaB.rendimentoTributavel : 0;
+    const rendimentoIsentoF = isencaoAnexoL.isentoF ? anexoJCategoriaF.rendimentoLiquido : 0;
+    const rendimentoIsentoE = isencaoAnexoL.isentoE ? anexoJCategoriaE.rendimentoBruto : 0;
+    const rendimentoIsentoG = isencaoAnexoL.isentoG
+      ? anexoJCategoriaG.obrigatorio.rendimentoLiquido + anexoJCategoriaG.opcional.rendimentoLiquido + anexoJCategoriaG.cripto.rendimentoLiquido
+      : 0;
+    const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;
+
+    const progressividade = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsentoTotal, divisor, parametros.escaloesIRS);
+    const coletaBruta = progressividade.coletaBruta;
 
     const dedColetaDependentes = deducaoPorDependentes(agregado.dependentes || [], parametros);
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
@@ -1095,24 +1200,29 @@
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
     const coletaLiquidaAntesCredito = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
-      categoriaGMobiliaria.coletaEspecial + anexoJCategoriaF.coletaEspecial + anexoJCategoriaE.coletaEspecial + anexoJCategoriaG.coletaEspecial;
+      ificiNacional.coletaEspecial +
+      categoriaGMobiliaria.coletaEspecial + anexoJFColetaEspecial + anexoJEColetaEspecial + anexoJGColetaEspecial;
 
     // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional —
     // ver `calcularCreditoImpostoEstrangeiro`. O rendimento líquido da Categoria A/H do
     // estrangeiro é aproximado pela mesma proporção líquido/bruto apurada para o titular
     // dono do Anexo J (a dedução específica é comum a todo o rendimento desse titular, não
-    // discriminável por origem geográfica).
-    const titularAH = categoriaA.porTitular[anexoJCategoriaAH.titular] || { bruto: 0, liquido: 0 };
-    const fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
-    const creditoImposto = calcularCreditoImpostoEstrangeiro([
-      { label: "Categoria A/H (trabalho dependente e pensões)", rendimentoLiquido: anexoJCategoriaAH.bruto * fatorLiquidoAH, impostoEstrangeiro: anexoJCategoriaAH.impostoEstrangeiro, englobado: true },
-      { label: "Categoria B (empresarial/profissional)", rendimentoLiquido: anexoJCategoriaB.rendimentoTributavel, impostoEstrangeiro: anexoJCategoriaB.impostoEstrangeiro, englobado: true },
-      { label: "Categoria F (predial)", rendimentoLiquido: anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaF.impostoEstrangeiro, englobado: anexoJCategoriaF.optaEnglobamento, taxaEspecial: anexoJCategoriaF.taxaEspecial },
-      { label: "Categoria E (capitais)", rendimentoLiquido: anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: anexoJCategoriaE.impostoEstrangeiro, englobado: anexoJCategoriaE.optaEnglobamento, taxaEspecial: anexoJCategoriaE.taxaEspecial },
+    // discriminável por origem geográfica). Categorias isentas (RNH/IFICI, Anexo L) ficam de
+    // fora — não há coleta portuguesa a abater com o imposto pago no estrangeiro.
+    const entradasCredito = [];
+    if (!isencaoAnexoL.isentoAH) entradasCredito.push(
+      { label: "Categoria A/H (trabalho dependente e pensões)", rendimentoLiquido: anexoJCategoriaAH.bruto * fatorLiquidoAH, impostoEstrangeiro: anexoJCategoriaAH.impostoEstrangeiro, englobado: true });
+    if (!isencaoAnexoL.isentoB) entradasCredito.push(
+      { label: "Categoria B (empresarial/profissional)", rendimentoLiquido: anexoJCategoriaB.rendimentoTributavel, impostoEstrangeiro: anexoJCategoriaB.impostoEstrangeiro, englobado: true });
+    if (!isencaoAnexoL.isentoF) entradasCredito.push(
+      { label: "Categoria F (predial)", rendimentoLiquido: anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaF.impostoEstrangeiro, englobado: anexoJCategoriaF.optaEnglobamento, taxaEspecial: anexoJCategoriaF.taxaEspecial });
+    if (!isencaoAnexoL.isentoE) entradasCredito.push(
+      { label: "Categoria E (capitais)", rendimentoLiquido: anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: anexoJCategoriaE.impostoEstrangeiro, englobado: anexoJCategoriaE.optaEnglobamento, taxaEspecial: anexoJCategoriaE.taxaEspecial });
+    if (!isencaoAnexoL.isentoG) entradasCredito.push(
       { label: "Categoria G — imóveis e outros incrementos obrigatórios", rendimentoLiquido: anexoJCategoriaG.obrigatorio.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.obrigatorio.impostoEstrangeiro, englobado: true },
       { label: "Categoria G — partes sociais e outros incrementos", rendimentoLiquido: anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: anexoJCategoriaG.opcional.englobado, taxaEspecial: anexoJCategoriaG.opcional.taxaEspecial },
-      { label: "Categoria G — criptoativos", rendimentoLiquido: anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: anexoJCategoriaG.cripto.englobado, taxaEspecial: anexoJCategoriaG.cripto.taxaEspecial }
-    ], coletaBruta, rendimentoColetavel);
+      { label: "Categoria G — criptoativos", rendimentoLiquido: anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: anexoJCategoriaG.cripto.englobado, taxaEspecial: anexoJCategoriaG.cripto.taxaEspecial });
+    const creditoImposto = calcularCreditoImpostoEstrangeiro(entradasCredito, coletaBruta, rendimentoColetavel);
 
     const coletaLiquida = Math.max(0, coletaLiquidaAntesCredito - creditoImposto.totalCredito);
 
@@ -1146,6 +1256,13 @@
       anexoJCategoriaE,
       anexoJCategoriaG,
       creditoImposto,
+      ificiNacional,
+      isencaoAnexoL,
+      rendimentoIsentoEstrangeiro: {
+        AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
+        total: rendimentoIsentoTotal
+      },
+      taxaMediaProgressividade: progressividade.taxaMedia,
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
@@ -1185,6 +1302,9 @@
     processarAnexoJCategoriaE,
     processarAnexoJCategoriaG,
     calcularCreditoImpostoEstrangeiro,
+    calcularIsencaoComProgressividade,
+    processarAnexoLIFICINacional,
+    calcularIsencaoAnexoLEstrangeiro,
     aplicarEscaloes,
     deducaoPorDependentes,
     calcularEstimativa
