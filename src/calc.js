@@ -1052,7 +1052,7 @@
     const semDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorBase, parametros.escaloesIRS);
     if (numDependentes <= 0) {
       return { divisorBase, divisorTotal: divisorBase, reducaoBruta: 0, limite: 0, reducaoLimitada: 0,
-        coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
+        coletaBrutaSemLimite: semDependentes.coletaBruta, coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
     }
     const comDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorTotal, parametros.escaloesIRS);
 
@@ -1062,6 +1062,7 @@
     const reducaoLimitada = Math.min(reducaoBruta, limite);
 
     return { divisorBase, divisorTotal, reducaoBruta, limite, reducaoLimitada,
+      coletaBrutaSemLimite: comDependentes.coletaBruta,
       coletaBruta: semDependentes.coletaBruta - reducaoLimitada, taxaMedia: comDependentes.taxaMedia };
   }
 

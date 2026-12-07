@@ -3958,7 +3958,7 @@ if (typeof module !== "undefined" && module.exports) {
     const semDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorBase, parametros.escaloesIRS);
     if (numDependentes <= 0) {
       return { divisorBase, divisorTotal: divisorBase, reducaoBruta: 0, limite: 0, reducaoLimitada: 0,
-        coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
+        coletaBrutaSemLimite: semDependentes.coletaBruta, coletaBruta: semDependentes.coletaBruta, taxaMedia: semDependentes.taxaMedia };
     }
     const comDependentes = calcularIsencaoComProgressividade(rendimentoColetavel, rendimentoIsento, divisorTotal, parametros.escaloesIRS);
 
@@ -3968,6 +3968,7 @@ if (typeof module !== "undefined" && module.exports) {
     const reducaoLimitada = Math.min(reducaoBruta, limite);
 
     return { divisorBase, divisorTotal, reducaoBruta, limite, reducaoLimitada,
+      coletaBrutaSemLimite: comDependentes.coletaBruta,
       coletaBruta: semDependentes.coletaBruta - reducaoLimitada, taxaMedia: comDependentes.taxaMedia };
   }
 
@@ -7991,6 +7992,104 @@ if (typeof module !== "undefined" && module.exports) {
     const [inteiro, decimal] = fixo.split(".");
     const comSeparadores = inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     return (negativo ? "-" : "") + comSeparadores + "," + decimal;
+  }
+
+  // Painel de referência interna — reproduz a estrutura e numeração da Demonstração de
+  // Liquidação de IRS da AT (linhas 1-25 do Quadro principal, mais a tabela de Deduções à
+  // Coleta), para conferir visualmente a estimativa desta aplicação contra uma liquidação
+  // real. NÃO se destina ao cliente (usar "Gerar carta ao cliente" para isso) — por isso
+  // mistura, sem problema, terminologia técnica e notas sobre simplificações.
+  //
+  // Mapeamento: esta aplicação não isola uma "dedução específica" própria por categoria
+  // (Categoria B já entra líquida do coeficiente, por exemplo) exceto a da Categoria A/H
+  // (8,54×IAS ou contribuições) — por isso a linha 1 (Rendimento Global) é reconstruída só
+  // somando de volta essa parcela à linha 6 (Rendimento Coletável), não um bruto total de
+  // todas as categorias. A AT calcula a linha 11 pelo método "taxa normal × quociente −
+  // parcela a abater" (colunas A/B do art.º 68.º); esta aplicação soma os escalões
+  // progressivamente (`aplicarEscaloes`) — métodos equivalentes, mesmo resultado final.
+  function linhaDemonstracao(numero, label, valor, nota) {
+    return `<tr><td>${numero}</td><td>${label}${nota ? ` <small class="hint">(${nota})</small>` : ""}</td><td>${formatarMoeda(valor)} €</td></tr>`;
+  }
+
+  function renderizarDemonstracaoLiquidacao(resultado) {
+    const qf = resultado.quocienteFamiliar || {};
+    const isencaoAnexoL = resultado.isencaoAnexoL || {};
+    const anexoJF = resultado.anexoJCategoriaF || {};
+    const anexoJE = resultado.anexoJCategoriaE || {};
+    const anexoJG = resultado.anexoJCategoriaG || { obrigatorio: {}, opcional: {}, cripto: {} };
+    const ificiNacional = resultado.ificiNacional || {};
+    const categoriaE = resultado.categoriaE || {};
+    const categoriaGMobiliaria = resultado.categoriaGMobiliaria || {};
+    const categoriaA = resultado.categoriaA || {};
+    const creditoImposto = resultado.creditoImposto || {};
+
+    const autonomasCategoriaE = categoriaE.optaEnglobamento ? 0 : (categoriaE.coletaEspecial || 0);
+    const autonomasPensaoAlimentos = categoriaA.coletaEspecialPensaoAlimentos || 0;
+    const autonomasGMobiliaria = categoriaGMobiliaria.optaEnglobamento ? 0 : (categoriaGMobiliaria.coletaEspecial || 0);
+    const autonomasAnexoJF = isencaoAnexoL.isentoF ? 0 : (anexoJF.coletaEspecial || 0);
+    const autonomasAnexoJE = isencaoAnexoL.isentoE ? 0 : (anexoJE.coletaEspecial || 0);
+    const autonomasAnexoJG = isencaoAnexoL.isentoG ? 0 : (anexoJG.coletaEspecial || 0);
+    const autonomasIFICI = ificiNacional.coletaEspecial || 0;
+    const linha17 = autonomasCategoriaE + autonomasPensaoAlimentos + autonomasGMobiliaria +
+      autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI;
+
+    const linha1 = resultado.rendimentoLiquido + resultado.deducaoEspecifica;
+    const linha6 = resultado.rendimentoLiquido;
+    const linha8 = (resultado.rendimentoIsentoEstrangeiro || {}).total || 0;
+    const linha9 = linha6 + linha8;
+    const linha11 = qf.coletaBrutaSemLimite || 0;
+    const linha16 = (qf.reducaoBruta || 0) - (qf.reducaoLimitada || 0);
+    const linha18 = linha11 + linha16 + linha17;
+    const linha19 = (resultado.deducaoColetaTotal || 0) + (creditoImposto.totalCredito || 0);
+    const linha22 = resultado.coletaLiquida;
+    const linha25 = -resultado.resultado;
+
+    const despesasArt78 = (resultado.deducoesArt78 && resultado.deducoesArt78.porCategoria || [])
+      .map(c => `<tr><td>${c.label}</td><td>${formatarMoeda(c.despesa)} €</td><td>${formatarMoeda(c.deducao)} €</td></tr>`)
+      .join("");
+
+    return `
+    <p class="aviso-topo">Demonstração de liquidação (referência interna, estrutura e numeração
+    da AT) — não enviar ao cliente nesta forma; usar "Gerar carta ao cliente".</p>
+    <table>
+      <thead><tr><th>#</th><th>Descrição</th><th>Valores</th></tr></thead>
+      <tbody>
+      ${linhaDemonstracao(1, "RENDIMENTO GLOBAL", linha1, "reconstruído só com a dedução específica da Categoria A/H — ver nota de código")}
+      ${linhaDemonstracao(2, "Deduções Específicas", resultado.deducaoEspecifica, "Categoria A/H apenas")}
+      ${linhaDemonstracao(3, "Perdas a recuperar", 0, "não modelado nesta aplicação")}
+      ${linhaDemonstracao(4, "Abatimento por mínimo de existência (art.º 70.º)", 0, "não modelado")}
+      ${linhaDemonstracao(5, "Deduções ao rendimento", 0, "não modelado em separado — propriedade intelectual do Anexo H já refletida nas linhas 1/6")}
+      ${linhaDemonstracao(6, "RENDIMENTO COLETÁVEL", linha6)}
+      ${linhaDemonstracao(7, "Quociente rendimentos anos anteriores (art.º 74.º)", 0, "não modelado")}
+      ${linhaDemonstracao(8, "Rendimentos isentos englobados para determinação da taxa", linha8, "RNH/IFICI, Anexo L")}
+      ${linhaDemonstracao(9, "TOTAL DO RENDIMENTO PARA DETERMINAÇÃO DA TAXA", linha9)}
+      <tr><td>10</td><td>Quociente familiar</td><td>divisor ${(qf.divisorTotal || 1).toFixed(3)} | taxa média ${((resultado.taxaMediaProgressividade || 0) * 100).toFixed(3)}%</td></tr>
+      ${linhaDemonstracao(11, "IMPORTÂNCIA APURADA", linha11, "soma progressiva dos escalões — ver nota de código sobre o método")}
+      ${linhaDemonstracao(12, "Parcela a abater", 0, "não aplicável — método desta aplicação não usa parcela a abater")}
+      ${linhaDemonstracao(13, "Imposto correspondente a rendimentos de anos anteriores", 0, "não modelado")}
+      ${linhaDemonstracao(14, "Imposto correspondente a rendimentos isentos", 0, "já refletido na taxa média da linha 10, não como dedução à parte")}
+      ${linhaDemonstracao(15, "Taxa adicional de solidariedade (art.º 68.º-A)", 0, "não modelado")}
+      ${linhaDemonstracao(16, "Excesso em relação ao limite do quociente familiar", linha16, "art.º 69.º, n.º 5")}
+      ${linhaDemonstracao(17, "Imposto relativo a tributações autónomas", linha17, "Cat. E, G mobiliária, pensão de alimentos, Anexo J F/E/G, IFICI — fora de englobamento/isenção")}
+      ${linhaDemonstracao(18, "COLETA TOTAL", linha18)}
+      ${linhaDemonstracao(19, "Deduções à coleta", linha19, "inclui o crédito de imposto por dupla tributação internacional, art.º 78.º, n.º 1, al. j)")}
+      ${linhaDemonstracao(20, "Benefício Municipal", 0, "não modelado")}
+      ${linhaDemonstracao(21, "Acréscimos à coleta", 0, "não modelado")}
+      ${linhaDemonstracao(22, "COLETA LÍQUIDA", linha22, linha18 - linha19 < 0 ? "nota: coleta bruta inferior às deduções — esta aplicação arredonda a zero antes de somar as tributações autónomas, podendo haver pequena discrepância face à fórmula literal nestes casos-limite" : undefined)}
+      ${linhaDemonstracao(23, "Pagamentos por conta", resultado.pagamentosPorConta || 0)}
+      ${linhaDemonstracao(24, "Retenções na fonte", resultado.retencoesFonte || 0)}
+      ${linhaDemonstracao(25, "IMPOSTOS APURADOS", linha25, "positivo = a pagar; negativo = reembolso (convenção da AT — o resto desta aplicação usa a convenção oposta)")}
+      </tbody>
+    </table>
+    ${despesasArt78 ? `
+    <table>
+      <thead><tr><th>Deduções à Coleta (art.º 78.º e seguintes)</th><th>Valor Despesa</th><th>Dedução</th></tr></thead>
+      <tbody>${despesasArt78}</tbody>
+    </table>
+    <p class="aviso-topo">Não modelado: o limite global e decrescente por escalão de rendimento às
+    deduções das alíneas c) a h), k) e m) do art.º 78.º, n.º 1 (art.º 78.º, n.º 7/8) — esta
+    aplicação só aplica o limite de cada despesa isoladamente.</p>` : ""}
+    `;
   }
 
   window.mostrarSecao = function (nome) {
@@ -12313,6 +12412,8 @@ if (typeof module !== "undefined" && module.exports) {
       .map(c => `<strong>${c.label}:</strong> despesa ${formatarMoeda(c.despesa)} € → dedução -${formatarMoeda(c.deducao)} €<br>`)
       .join("");
     div.innerHTML =
+      renderizarDemonstracaoLiquidacao(resultado) +
+      `<h3>Detalhe por categoria</h3>` +
       (temCategoriaA ? `
       <strong>Categoria A — rendimento bruto:</strong> ${formatarMoeda(resultado.rendimentoBrutoA)} €<br>
       <strong>Categoria A — dedução específica:</strong> -${formatarMoeda(resultado.deducaoEspecifica)} €<br>` : "") +
