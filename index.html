@@ -840,8 +840,12 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 <div class="painel" id="painel-anexoE">
 <h2>Anexo E — Rendimentos de Capitais</h2>
 <p class="aviso-topo">
-  Nomes de campo confirmados contra um exemplo real. Não afeta ainda o cálculo da
-  estimativa — o motor de cálculo atual cobre as Categorias A e B, não a Categoria E.
+  Nomes de campo confirmados contra um exemplo real. Sem englobamento, o Quadro 4A é
+  tributado a 28% (35% nas linhas assinaladas como de um território com regime fiscal mais
+  favorável) e o Quadro 4B é ignorado por já estar definitivamente tributado na fonte. Com
+  englobamento, ambos entram no rendimento global — os dividendos (códigos E10/E33) só a
+  50% do valor (art.º 40.º-A). O Quadro 5 (rendimentos de anos anteriores, regime do
+  art.º 74.º) continua só capturado/exportado, sem efeito no cálculo.
 </p>
 <datalist id="listaCodigosAnexoE">
   <option value="E01">E01 — Uso/cedência de equipamento; propriedade intelectual/industrial não isenta</option>
@@ -858,9 +862,13 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 
 <details class="quadro" open><summary>Rendimentos sujeitos a taxas especiais — art.º 72.º CIRS (Quadro 4A)</summary>
 <div class="tabela-scroll"><table id="tabelaAnexoE4A">
-  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
+  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Paraíso fiscal (35%)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
+<p><small class="hint">"Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado): aplica a taxa
+agravada de 35% do art.º 72.º, n.º 18, em vez dos 28% gerais, quando a entidade pagadora está sediada
+num território com regime fiscal claramente mais favorável (lista de países/territórios) e não houve
+retenção na fonte.</small></p>
 <div class="ferramentas-tabela">
   <button type="button" onclick="adicionarLinhaAnexoE4A()">+ Adicionar rendimento</button>
   <span class="ferramentas-excel"><button type="button" onclick="descarregarModeloXLSX('tabelaAnexoE4A')">Descarregar modelo (Excel)</button>
@@ -2994,6 +3002,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
         { classe: "ae4a-codigo", opcoes: { tipo: "datalist", id: "listaCodigosAnexoE" } },
         { classe: "ae4a-titular", opcoes: { tipo: "fixo", valores: ["A", "B", "D1"] } },
         { classe: "ae4a-rendimento", numero: true },
+        { classe: "ae4a-paraiso", checkbox: true },
         { classe: "ae4a-nota" }
       ]
     },
@@ -4470,6 +4479,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       <td><input class="ae4a-codigo" size="5" list="listaCodigosAnexoE"></td>
       <td><select class="ae4a-titular"><option value="A">A</option><option value="B">B</option><option value="D1">D1</option></select></td>
       <td><input class="ae4a-rendimento" type="number" step="0.01"></td>
+      <td><input type="checkbox" class="ae4a-paraiso"></td>
       <td><input class="ae4a-nota" size="14" placeholder="ex: JP Morgan"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -4525,6 +4535,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       codigo: tr.querySelector(".ae4a-codigo").value,
       titular: tr.querySelector(".ae4a-titular").value,
       rendimento: tr.querySelector(".ae4a-rendimento").value || 0,
+      paraisoFiscal: tr.querySelector(".ae4a-paraiso").checked,
       nota: tr.querySelector(".ae4a-nota").value.trim() || undefined
     }));
     const rendimentosTaxasLiberatorias = [...document.querySelectorAll("#tabelaAnexoE4B tbody tr")].map(tr => ({

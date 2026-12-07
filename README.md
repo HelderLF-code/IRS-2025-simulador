@@ -65,9 +65,19 @@ regenerar o `simulador-irs.html`.
   escalões nem pelas deduções à coleta gerais); com englobamento, os rendimentos dos
   Quadros 4A e 4B somam-se ao rendimento global e são tributados nos escalões gerais, com
   crédito das retenções do Quadro 4B. **A taxa de 28% é só a mais comum — o art.º 72.º do
-  CIRS tem taxas diferentes consoante o tipo de rendimento (ex: 35% para entidades em
-  regime fiscal privilegiado), que as instruções de preenchimento não especificam por
-  código — por confirmar antes de uso real com rendimentos sujeitos a taxa diferente.**
+  CIRS tem outras taxas consoante o tipo de rendimento que as instruções de preenchimento
+  não especificam por código — por confirmar antes de uso real com rendimentos sujeitos a
+  taxa diferente de 28%/35%.**
+  Duas regras adicionais, por cima da taxa base: (1) taxa agravada de 35% (art.º 72.º,
+  n.º 18, al. a) nas linhas do Quadro 4A assinaladas com a opção "Paraíso fiscal" — um
+  campo só de apoio ao cálculo (sem nome de campo XML confirmado), para entidades
+  domiciliadas num território com regime fiscal claramente mais favorável, sem retenção na
+  fonte; (2) exclusão de 50% nos dividendos (códigos E10 e E33, Quadros 4A e 4B) quando há
+  opção pelo englobamento, para evitar a dupla tributação económica (art.º 40.º-A do CIRS)
+  — só se aplica com englobamento; sem englobamento, os dividendos são tributados pela taxa
+  especial sobre o valor total, como qualquer outro rendimento do Quadro 4A. O regime de
+  rendimentos de anos anteriores (Quadro 5A/5B, art.º 74.º) continua só capturado/exportado,
+  sem efeito no cálculo.
 - Anexo G (mais-valias e outros incrementos patrimoniais): Quadro 4 (alienação onerosa de
   imóveis) completo — 4 (tabela principal), 4A (imóveis recuperados/reabilitação), 4B1
   (afetação de bens à atividade, até 2020), 4B2 (afetação de bens móveis, 2021+), 4B3

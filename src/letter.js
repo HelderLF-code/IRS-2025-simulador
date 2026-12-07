@@ -321,7 +321,13 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${fraseE}
   ${temCategoriaE && !categoriaE.optaEnglobamento ? `<p class="nota">Os rendimentos de capitais (Categoria E)
   não englobados são tributados à parte, à taxa especial de ${(categoriaE.taxaEspecial * 100).toFixed(0)}%
-  (a confirmar consoante o tipo de rendimento), somando-se diretamente à coleta líquida.</p>` : ""}
+  (a confirmar consoante o tipo de rendimento)${categoriaE.rendimentoBrutoParaisoFiscal > 0.005
+    ? `, exceto ${formatarMoeda(categoriaE.rendimentoBrutoParaisoFiscal)} € sujeitos à taxa agravada de
+  ${(categoriaE.taxaParaisoFiscal * 100).toFixed(0)}% (art.º 72.º, n.º 18, CIRS — território com regime
+  fiscal mais favorável)` : ""}, somando-se diretamente à coleta líquida.</p>` : ""}
+  ${temCategoriaE && categoriaE.optaEnglobamento && categoriaE.exclusaoDividendos > 0.005
+    ? `<p class="nota">Dos rendimentos englobados da Categoria E, ${formatarMoeda(categoriaE.exclusaoDividendos)} €
+  correspondem a dividendos que só contam a 50% do valor distribuído (art.º 40.º-A do CIRS).</p>` : ""}
   ${temCategoriaG ? `<p class="nota">Mais-valias imobiliárias (Anexo G, Quadro 4): saldo de
   ${formatarMoeda(categoriaG.saldo)} € entre valor de realização e valor de aquisição corrigido pela
   desvalorização monetária.

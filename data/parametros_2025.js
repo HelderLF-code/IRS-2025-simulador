@@ -115,14 +115,25 @@ const PARAMETROS_2025 = {
   deducaoContribuicoesCategoriaB: {
     limitePercentualBruto: 0.10
   },
-  // Taxa especial aplicada aos rendimentos de capitais do Anexo E — Quadro 4A (art.º 72.º
-  // do CIRS) quando NÃO se opta pelo englobamento — 28% é a taxa mais comum para
-  // rendimentos de capitais (mesma taxa liberatória "padrão" do art.º 71.º), mas o art.º
-  // 72.º tem taxas diferentes consoante o tipo de rendimento (ex: entidades em regime fiscal
-  // privilegiado a 35%) que as instruções de preenchimento do Anexo E não especificam por
-  // código. A VALIDAR antes de uso real — se algum cliente tiver rendimentos sujeitos a uma
-  // taxa diferente de 28%, o valor calculado para a Categoria E estará errado.
+  // Taxa especial aplicada aos rendimentos de capitais do Anexo E — Quadro 4A (art.º 72.º,
+  // n.º 1, al. d), do CIRS) quando NÃO se opta pelo englobamento — 28% é a taxa geral para
+  // rendimentos de capitais sem retenção na fonte. A taxa agravada de 35% (art.º 72.º,
+  // n.º 18, al. a) — entidades sediadas em território com regime fiscal claramente mais
+  // favorável) é tratada à parte, pela flag "paraisoFiscal" de cada linha do Quadro 4A (ver
+  // `taxaParaisoFiscalCategoriaE`). A VALIDAR antes de uso real para outros casos de taxas
+  // diferentes de 28%/35% que o art.º 72.º preveja e as instruções do Anexo E não
+  // especifiquem por código.
   taxaEspecialCategoriaE: 0.28,
+  // Art.º 72.º, n.º 18, al. a), do CIRS: rendimentos de capitais devidos por entidades não
+  // residentes sem estabelecimento estável, domiciliadas em território com regime fiscal
+  // claramente mais favorável (lista de paraísos fiscais), quando não sujeitos a retenção
+  // na fonte — aplicável só às linhas do Quadro 4A assinaladas como tal.
+  taxaParaisoFiscalCategoriaE: 0.35,
+  // Art.º 40.º-A do CIRS: lucros/dividendos (códigos E10 e E33) só contam a 50% do seu
+  // valor quando há opção pelo englobamento — evita a dupla tributação económica (já
+  // tributados em sede de IRC). Não se aplica aos outros códigos da Categoria E nem fora do
+  // englobamento (nesse caso tributam-se pela taxa especial/liberatória sobre o valor total).
+  codigosDividendosCategoriaE: ["E10", "E33"],
   // Deduções à coleta por despesas gerais (art.º 78.º e seguintes do CIRS), a partir dos
   // totais anuais registados no e-fatura. "porAgregado: true" nos limites significa que o
   // limite duplica em tributação conjunta (2 sujeitos passivos); os restantes são já por

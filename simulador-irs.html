@@ -840,8 +840,12 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 <div class="painel" id="painel-anexoE">
 <h2>Anexo E — Rendimentos de Capitais</h2>
 <p class="aviso-topo">
-  Nomes de campo confirmados contra um exemplo real. Não afeta ainda o cálculo da
-  estimativa — o motor de cálculo atual cobre as Categorias A e B, não a Categoria E.
+  Nomes de campo confirmados contra um exemplo real. Sem englobamento, o Quadro 4A é
+  tributado a 28% (35% nas linhas assinaladas como de um território com regime fiscal mais
+  favorável) e o Quadro 4B é ignorado por já estar definitivamente tributado na fonte. Com
+  englobamento, ambos entram no rendimento global — os dividendos (códigos E10/E33) só a
+  50% do valor (art.º 40.º-A). O Quadro 5 (rendimentos de anos anteriores, regime do
+  art.º 74.º) continua só capturado/exportado, sem efeito no cálculo.
 </p>
 <datalist id="listaCodigosAnexoE">
   <option value="E01">E01 — Uso/cedência de equipamento; propriedade intelectual/industrial não isenta</option>
@@ -858,9 +862,13 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
 
 <details class="quadro" open><summary>Rendimentos sujeitos a taxas especiais — art.º 72.º CIRS (Quadro 4A)</summary>
 <div class="tabela-scroll"><table id="tabelaAnexoE4A">
-  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
+  <thead><tr><th>NIF entidade</th><th>Código</th><th>Titular</th><th>Rendimento (€)</th><th>Paraíso fiscal (35%)</th><th>Nota/origem (carta)</th><th></th></tr></thead>
   <tbody></tbody>
 </table></div>
+<p><small class="hint">"Paraíso fiscal" é só de apoio ao cálculo (sem campo XML confirmado): aplica a taxa
+agravada de 35% do art.º 72.º, n.º 18, em vez dos 28% gerais, quando a entidade pagadora está sediada
+num território com regime fiscal claramente mais favorável (lista de países/territórios) e não houve
+retenção na fonte.</small></p>
 <div class="ferramentas-tabela">
   <button type="button" onclick="adicionarLinhaAnexoE4A()">+ Adicionar rendimento</button>
   <span class="ferramentas-excel"><button type="button" onclick="descarregarModeloXLSX('tabelaAnexoE4A')">Descarregar modelo (Excel)</button>
@@ -2565,14 +2573,25 @@ const PARAMETROS_2025 = {
   deducaoContribuicoesCategoriaB: {
     limitePercentualBruto: 0.10
   },
-  // Taxa especial aplicada aos rendimentos de capitais do Anexo E — Quadro 4A (art.º 72.º
-  // do CIRS) quando NÃO se opta pelo englobamento — 28% é a taxa mais comum para
-  // rendimentos de capitais (mesma taxa liberatória "padrão" do art.º 71.º), mas o art.º
-  // 72.º tem taxas diferentes consoante o tipo de rendimento (ex: entidades em regime fiscal
-  // privilegiado a 35%) que as instruções de preenchimento do Anexo E não especificam por
-  // código. A VALIDAR antes de uso real — se algum cliente tiver rendimentos sujeitos a uma
-  // taxa diferente de 28%, o valor calculado para a Categoria E estará errado.
+  // Taxa especial aplicada aos rendimentos de capitais do Anexo E — Quadro 4A (art.º 72.º,
+  // n.º 1, al. d), do CIRS) quando NÃO se opta pelo englobamento — 28% é a taxa geral para
+  // rendimentos de capitais sem retenção na fonte. A taxa agravada de 35% (art.º 72.º,
+  // n.º 18, al. a) — entidades sediadas em território com regime fiscal claramente mais
+  // favorável) é tratada à parte, pela flag "paraisoFiscal" de cada linha do Quadro 4A (ver
+  // `taxaParaisoFiscalCategoriaE`). A VALIDAR antes de uso real para outros casos de taxas
+  // diferentes de 28%/35% que o art.º 72.º preveja e as instruções do Anexo E não
+  // especifiquem por código.
   taxaEspecialCategoriaE: 0.28,
+  // Art.º 72.º, n.º 18, al. a), do CIRS: rendimentos de capitais devidos por entidades não
+  // residentes sem estabelecimento estável, domiciliadas em território com regime fiscal
+  // claramente mais favorável (lista de paraísos fiscais), quando não sujeitos a retenção
+  // na fonte — aplicável só às linhas do Quadro 4A assinaladas como tal.
+  taxaParaisoFiscalCategoriaE: 0.35,
+  // Art.º 40.º-A do CIRS: lucros/dividendos (códigos E10 e E33) só contam a 50% do seu
+  // valor quando há opção pelo englobamento — evita a dupla tributação económica (já
+  // tributados em sede de IRC). Não se aplica aos outros códigos da Categoria E nem fora do
+  // englobamento (nesse caso tributam-se pela taxa especial/liberatória sobre o valor total).
+  codigosDividendosCategoriaE: ["E10", "E33"],
   // Deduções à coleta por despesas gerais (art.º 78.º e seguintes do CIRS), a partir dos
   // totais anuais registados no e-fatura. "porAgregado: true" nos limites significa que o
   // limite duplica em tributação conjunta (2 sujeitos passivos); os restantes são já por
@@ -3068,43 +3087,62 @@ if (typeof module !== "undefined" && module.exports) {
   }
 
   // Categoria E (rendimentos de capitais, Anexo E): sem opção pelo englobamento, os
-  // rendimentos do Quadro 4A (taxas especiais, art.º 72.º CIRS) são tributados à taxa
-  // especial (parametros.taxaEspecialCategoriaE — A VALIDAR, o art.º 72.º tem taxas
-  // diferentes consoante o tipo de rendimento) e essa coleta soma-se diretamente à coleta
-  // líquida, sem entrar no rendimento coletável nem nas deduções à coleta gerais (mesma
-  // lógica das taxas liberatórias/autónomas). Os rendimentos do Quadro 4B (taxas
-  // liberatórias, art.º 71.º CIRS) já estão definitivamente tributados por retenção na
-  // fonte e não entram na estimativa nesse caso.
+  // rendimentos do Quadro 4A (taxas especiais, art.º 72.º, n.º 1, al. d), CIRS) são
+  // tributados à taxa especial de 28% — ou, nas linhas assinaladas como de um território com
+  // regime fiscal claramente mais favorável, à taxa agravada de 35% (art.º 72.º, n.º 18, al.
+  // a) — e essa coleta soma-se diretamente à coleta líquida, sem entrar no rendimento
+  // coletável nem nas deduções à coleta gerais (mesma lógica das taxas liberatórias/
+  // autónomas). Os rendimentos do Quadro 4B (taxas liberatórias, art.º 71.º CIRS) já estão
+  // definitivamente tributados por retenção na fonte e não entram na estimativa nesse caso.
   // Com opção pelo englobamento, os rendimentos de ambos os quadros somam-se ao rendimento
   // global e são tributados nos escalões gerais como os das restantes categorias, com
-  // crédito das retenções já efetuadas (Quadro 4B).
+  // crédito das retenções já efetuadas (Quadro 4B) — exceto os dividendos (códigos E10/E33),
+  // que pelo art.º 40.º-A só contam a 50% do seu valor quando há englobamento (evita a dupla
+  // tributação económica; sem englobamento tributam-se pela taxa especial sobre o total).
   function calcularRendimentoCategoriaE(anexoE, parametros) {
     const e = anexoE || {};
     const taxasEspeciais = e.rendimentosTaxasEspeciais || [];
     const taxasLiberatorias = e.rendimentosTaxasLiberatorias || [];
+    const codigosDividendos = parametros.codigosDividendosCategoriaE || [];
+    const ehDividendo = r => codigosDividendos.includes(String(r.codigo || "").toUpperCase());
+
     const somaTaxasEspeciais = taxasEspeciais.reduce((acc, r) => acc + (Number(r.rendimento) || 0), 0);
     const somaTaxasLiberatoriasRend = taxasLiberatorias.reduce((acc, r) => acc + (Number(r.rendimento) || 0), 0);
     const somaTaxasLiberatoriasRet = taxasLiberatorias.reduce((acc, r) => acc + (Number(r.retencao) || 0), 0);
 
     if (e.optaEnglobamento) {
+      const valorEnglobavel = r => (Number(r.rendimento) || 0) * (ehDividendo(r) ? 0.5 : 1);
+      const exclusaoDividendos =
+        taxasEspeciais.reduce((acc, r) => acc + (ehDividendo(r) ? (Number(r.rendimento) || 0) * 0.5 : 0), 0) +
+        taxasLiberatorias.reduce((acc, r) => acc + (ehDividendo(r) ? (Number(r.rendimento) || 0) * 0.5 : 0), 0);
+      const rendimentoEnglobado =
+        taxasEspeciais.reduce((acc, r) => acc + valorEnglobavel(r), 0) +
+        taxasLiberatorias.reduce((acc, r) => acc + valorEnglobavel(r), 0);
       return {
         optaEnglobamento: true,
         rendimentoBrutoTaxasEspeciais: somaTaxasEspeciais,
         rendimentoBrutoTaxasLiberatorias: somaTaxasLiberatoriasRend,
-        rendimentoEnglobado: somaTaxasEspeciais + somaTaxasLiberatoriasRend,
+        exclusaoDividendos,
+        rendimentoEnglobado,
         coletaEspecial: 0,
         retencoes: somaTaxasLiberatoriasRet
       };
     }
 
     const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
+    const taxaParaiso = parametros.taxaParaisoFiscalCategoriaE ?? 0.35;
+    const somaParaisoFiscal = taxasEspeciais.reduce((acc, r) => acc + (r.paraisoFiscal ? (Number(r.rendimento) || 0) : 0), 0);
+    const somaNormal = somaTaxasEspeciais - somaParaisoFiscal;
+    const coletaEspecial = somaNormal * taxa + somaParaisoFiscal * taxaParaiso;
     return {
       optaEnglobamento: false,
       rendimentoBrutoTaxasEspeciais: somaTaxasEspeciais,
       rendimentoBrutoTaxasLiberatorias: somaTaxasLiberatoriasRend,
+      rendimentoBrutoParaisoFiscal: somaParaisoFiscal,
       rendimentoEnglobado: 0,
-      coletaEspecial: somaTaxasEspeciais * taxa,
+      coletaEspecial,
       taxaEspecial: taxa,
+      taxaParaisoFiscal: taxaParaiso,
       retencoes: 0
     };
   }
@@ -6929,7 +6967,13 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${fraseE}
   ${temCategoriaE && !categoriaE.optaEnglobamento ? `<p class="nota">Os rendimentos de capitais (Categoria E)
   não englobados são tributados à parte, à taxa especial de ${(categoriaE.taxaEspecial * 100).toFixed(0)}%
-  (a confirmar consoante o tipo de rendimento), somando-se diretamente à coleta líquida.</p>` : ""}
+  (a confirmar consoante o tipo de rendimento)${categoriaE.rendimentoBrutoParaisoFiscal > 0.005
+    ? `, exceto ${formatarMoeda(categoriaE.rendimentoBrutoParaisoFiscal)} € sujeitos à taxa agravada de
+  ${(categoriaE.taxaParaisoFiscal * 100).toFixed(0)}% (art.º 72.º, n.º 18, CIRS — território com regime
+  fiscal mais favorável)` : ""}, somando-se diretamente à coleta líquida.</p>` : ""}
+  ${temCategoriaE && categoriaE.optaEnglobamento && categoriaE.exclusaoDividendos > 0.005
+    ? `<p class="nota">Dos rendimentos englobados da Categoria E, ${formatarMoeda(categoriaE.exclusaoDividendos)} €
+  correspondem a dividendos que só contam a 50% do valor distribuído (art.º 40.º-A do CIRS).</p>` : ""}
   ${temCategoriaG ? `<p class="nota">Mais-valias imobiliárias (Anexo G, Quadro 4): saldo de
   ${formatarMoeda(categoriaG.saldo)} € entre valor de realização e valor de aquisição corrigido pela
   desvalorização monetária.
@@ -7547,6 +7591,7 @@ if (typeof module !== "undefined" && module.exports) {
         { classe: "ae4a-codigo", opcoes: { tipo: "datalist", id: "listaCodigosAnexoE" } },
         { classe: "ae4a-titular", opcoes: { tipo: "fixo", valores: ["A", "B", "D1"] } },
         { classe: "ae4a-rendimento", numero: true },
+        { classe: "ae4a-paraiso", checkbox: true },
         { classe: "ae4a-nota" }
       ]
     },
@@ -9023,6 +9068,7 @@ if (typeof module !== "undefined" && module.exports) {
       <td><input class="ae4a-codigo" size="5" list="listaCodigosAnexoE"></td>
       <td><select class="ae4a-titular"><option value="A">A</option><option value="B">B</option><option value="D1">D1</option></select></td>
       <td><input class="ae4a-rendimento" type="number" step="0.01"></td>
+      <td><input type="checkbox" class="ae4a-paraiso"></td>
       <td><input class="ae4a-nota" size="14" placeholder="ex: JP Morgan"></td>
       <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
     `;
@@ -9078,6 +9124,7 @@ if (typeof module !== "undefined" && module.exports) {
       codigo: tr.querySelector(".ae4a-codigo").value,
       titular: tr.querySelector(".ae4a-titular").value,
       rendimento: tr.querySelector(".ae4a-rendimento").value || 0,
+      paraisoFiscal: tr.querySelector(".ae4a-paraiso").checked,
       nota: tr.querySelector(".ae4a-nota").value.trim() || undefined
     }));
     const rendimentosTaxasLiberatorias = [...document.querySelectorAll("#tabelaAnexoE4B tbody tr")].map(tr => ({

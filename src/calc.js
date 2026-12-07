@@ -349,43 +349,62 @@
   }
 
   // Categoria E (rendimentos de capitais, Anexo E): sem opção pelo englobamento, os
-  // rendimentos do Quadro 4A (taxas especiais, art.º 72.º CIRS) são tributados à taxa
-  // especial (parametros.taxaEspecialCategoriaE — A VALIDAR, o art.º 72.º tem taxas
-  // diferentes consoante o tipo de rendimento) e essa coleta soma-se diretamente à coleta
-  // líquida, sem entrar no rendimento coletável nem nas deduções à coleta gerais (mesma
-  // lógica das taxas liberatórias/autónomas). Os rendimentos do Quadro 4B (taxas
-  // liberatórias, art.º 71.º CIRS) já estão definitivamente tributados por retenção na
-  // fonte e não entram na estimativa nesse caso.
+  // rendimentos do Quadro 4A (taxas especiais, art.º 72.º, n.º 1, al. d), CIRS) são
+  // tributados à taxa especial de 28% — ou, nas linhas assinaladas como de um território com
+  // regime fiscal claramente mais favorável, à taxa agravada de 35% (art.º 72.º, n.º 18, al.
+  // a) — e essa coleta soma-se diretamente à coleta líquida, sem entrar no rendimento
+  // coletável nem nas deduções à coleta gerais (mesma lógica das taxas liberatórias/
+  // autónomas). Os rendimentos do Quadro 4B (taxas liberatórias, art.º 71.º CIRS) já estão
+  // definitivamente tributados por retenção na fonte e não entram na estimativa nesse caso.
   // Com opção pelo englobamento, os rendimentos de ambos os quadros somam-se ao rendimento
   // global e são tributados nos escalões gerais como os das restantes categorias, com
-  // crédito das retenções já efetuadas (Quadro 4B).
+  // crédito das retenções já efetuadas (Quadro 4B) — exceto os dividendos (códigos E10/E33),
+  // que pelo art.º 40.º-A só contam a 50% do seu valor quando há englobamento (evita a dupla
+  // tributação económica; sem englobamento tributam-se pela taxa especial sobre o total).
   function calcularRendimentoCategoriaE(anexoE, parametros) {
     const e = anexoE || {};
     const taxasEspeciais = e.rendimentosTaxasEspeciais || [];
     const taxasLiberatorias = e.rendimentosTaxasLiberatorias || [];
+    const codigosDividendos = parametros.codigosDividendosCategoriaE || [];
+    const ehDividendo = r => codigosDividendos.includes(String(r.codigo || "").toUpperCase());
+
     const somaTaxasEspeciais = taxasEspeciais.reduce((acc, r) => acc + (Number(r.rendimento) || 0), 0);
     const somaTaxasLiberatoriasRend = taxasLiberatorias.reduce((acc, r) => acc + (Number(r.rendimento) || 0), 0);
     const somaTaxasLiberatoriasRet = taxasLiberatorias.reduce((acc, r) => acc + (Number(r.retencao) || 0), 0);
 
     if (e.optaEnglobamento) {
+      const valorEnglobavel = r => (Number(r.rendimento) || 0) * (ehDividendo(r) ? 0.5 : 1);
+      const exclusaoDividendos =
+        taxasEspeciais.reduce((acc, r) => acc + (ehDividendo(r) ? (Number(r.rendimento) || 0) * 0.5 : 0), 0) +
+        taxasLiberatorias.reduce((acc, r) => acc + (ehDividendo(r) ? (Number(r.rendimento) || 0) * 0.5 : 0), 0);
+      const rendimentoEnglobado =
+        taxasEspeciais.reduce((acc, r) => acc + valorEnglobavel(r), 0) +
+        taxasLiberatorias.reduce((acc, r) => acc + valorEnglobavel(r), 0);
       return {
         optaEnglobamento: true,
         rendimentoBrutoTaxasEspeciais: somaTaxasEspeciais,
         rendimentoBrutoTaxasLiberatorias: somaTaxasLiberatoriasRend,
-        rendimentoEnglobado: somaTaxasEspeciais + somaTaxasLiberatoriasRend,
+        exclusaoDividendos,
+        rendimentoEnglobado,
         coletaEspecial: 0,
         retencoes: somaTaxasLiberatoriasRet
       };
     }
 
     const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
+    const taxaParaiso = parametros.taxaParaisoFiscalCategoriaE ?? 0.35;
+    const somaParaisoFiscal = taxasEspeciais.reduce((acc, r) => acc + (r.paraisoFiscal ? (Number(r.rendimento) || 0) : 0), 0);
+    const somaNormal = somaTaxasEspeciais - somaParaisoFiscal;
+    const coletaEspecial = somaNormal * taxa + somaParaisoFiscal * taxaParaiso;
     return {
       optaEnglobamento: false,
       rendimentoBrutoTaxasEspeciais: somaTaxasEspeciais,
       rendimentoBrutoTaxasLiberatorias: somaTaxasLiberatoriasRend,
+      rendimentoBrutoParaisoFiscal: somaParaisoFiscal,
       rendimentoEnglobado: 0,
-      coletaEspecial: somaTaxasEspeciais * taxa,
+      coletaEspecial,
       taxaEspecial: taxa,
+      taxaParaisoFiscal: taxaParaiso,
       retencoes: 0
     };
   }
