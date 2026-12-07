@@ -2910,6 +2910,48 @@ const PARAMETROS_2025 = {
     { de: 2022, ate: 2022, coeficiente: 1.06 },
     { de: 2023, ate: 2023, coeficiente: 1.02 },
     { de: 2024, ate: 2024, coeficiente: 1.00 }
+  ],
+  // Lista de países, territórios e regiões com regime de tributação privilegiada, claramente
+  // mais favorável (Portaria n.º 150/2004, de 13 de fevereiro, redação em vigor desde
+  // 2025-09-06), usada só para informação na carta ao cliente (discriminação de rendimentos
+  // do estrangeiro com origem nestas jurisdições — não tem qualquer efeito de cálculo, que já
+  // é tratado à parte pela flag "paraisoFiscal" de cada linha, onde exista, e pelas taxas
+  // agravadas do art.º 72.º, n.º 18, CIRS). Códigos e nomes conforme a lista de países desta
+  // aplicação (ISO 3166-1 numérico); "Antilhas Holandesas" e "Ilhas do Pacífico não
+  // compreendidas nos restantes números" (itens 4 e 54 da portaria) não têm código próprio
+  // nesta lista e ficam de fora. Ascensão, Santa Helena e Tristão da Cunha (itens 6, 64 e 76
+  // da portaria) partilham o mesmo código (654).
+  paraisosFiscaisPortaria150_2004: [
+    { codigo: "660", nome: "Anguilla" }, { codigo: "28", nome: "Antígua e Barbuda" },
+    { codigo: "533", nome: "Aruba" }, { codigo: "654", nome: "Santa Helena, Ascensão e Tristão da Cunha" },
+    { codigo: "44", nome: "Baamas" }, { codigo: "48", nome: "Barém" }, { codigo: "52", nome: "Barbados" },
+    { codigo: "84", nome: "Belize" }, { codigo: "60", nome: "Bermudas" }, { codigo: "68", nome: "Bolívia" },
+    { codigo: "96", nome: "Brunei" }, { codigo: "831", nome: "Guernesey" }, { codigo: "832", nome: "Jersey" },
+    { codigo: "136", nome: "Ilhas Caimão" }, { codigo: "166", nome: "Ilhas dos Cocos" },
+    { codigo: "184", nome: "Ilhas Cook" }, { codigo: "188", nome: "Costa Rica" }, { codigo: "262", nome: "Jibuti" },
+    { codigo: "212", nome: "Dominica" }, { codigo: "784", nome: "Emirados Árabes Unidos" },
+    { codigo: "238", nome: "Ilhas Falkland (Malvinas)" }, { codigo: "242", nome: "Fiji" },
+    { codigo: "270", nome: "Gâmbia" }, { codigo: "308", nome: "Granada" }, { codigo: "292", nome: "Gibraltar" },
+    { codigo: "316", nome: "Guame" }, { codigo: "328", nome: "Guiana" }, { codigo: "340", nome: "Honduras" },
+    { codigo: "388", nome: "Jamaica" }, { codigo: "400", nome: "Jordânia" },
+    { codigo: "980", nome: "Ilha de Queshm (Irão)" }, { codigo: "296", nome: "Quiribáti" },
+    { codigo: "414", nome: "Koweit" }, { codigo: "981", nome: "Labuán (Malásia)" },
+    { codigo: "422", nome: "Líbano" }, { codigo: "430", nome: "Libéria" }, { codigo: "462", nome: "Maldivas" },
+    { codigo: "833", nome: "Ilha de Man" }, { codigo: "580", nome: "Ilhas Marianas do Norte" },
+    { codigo: "584", nome: "Ilhas Marshall" }, { codigo: "480", nome: "Maurícia" }, { codigo: "492", nome: "Mónaco" },
+    { codigo: "500", nome: "Monserrate" }, { codigo: "520", nome: "Nauru" }, { codigo: "162", nome: "Ilha do Natal" },
+    { codigo: "570", nome: "Niuê" }, { codigo: "574", nome: "Ilha Norfolk" }, { codigo: "512", nome: "Omã" },
+    { codigo: "585", nome: "Palau" }, { codigo: "591", nome: "Panamá" }, { codigo: "612", nome: "Ilhas Pitcairn" },
+    { codigo: "258", nome: "Polinésia Francesa" }, { codigo: "630", nome: "Porto Rico" }, { codigo: "634", nome: "Catar" },
+    { codigo: "90", nome: "Ilhas Salomão" }, { codigo: "16", nome: "Samoa Americana" }, { codigo: "882", nome: "Samoa" },
+    { codigo: "662", nome: "Santa Lúcia" }, { codigo: "659", nome: "São Cristóvão e Neves" },
+    { codigo: "674", nome: "São Marinho" }, { codigo: "666", nome: "São Pedro e Miquelão" },
+    { codigo: "670", nome: "São Vicente e Granadinas" }, { codigo: "690", nome: "Seicheles" },
+    { codigo: "748", nome: "Suazilândia" }, { codigo: "744", nome: "Svalbard e Jan Mayen" },
+    { codigo: "772", nome: "Toquelau" }, { codigo: "776", nome: "Tonga" }, { codigo: "780", nome: "Trindade e Tobago" },
+    { codigo: "796", nome: "Ilhas Turcas e Caicos" }, { codigo: "798", nome: "Tuvalu" }, { codigo: "548", nome: "Vanuatu" },
+    { codigo: "92", nome: "Ilhas Virgens Britânicas" }, { codigo: "850", nome: "Ilhas Virgens dos Estados Unidos" },
+    { codigo: "887", nome: "Iémen" }
   ]
 };
 
@@ -7520,11 +7562,17 @@ if (typeof module !== "undefined" && module.exports) {
 // Ficheiro carregado como <script> normal (não módulo) para poder ser aberto diretamente
 // com duplo-clique, sem servidor. Expõe-se em window.IRSLetter.
 //
-// Estrutura inspirada na Demonstração de Liquidação de IRS da AT (Rendimento Global →
-// Rendimento Coletável → Coleta → Coleta Líquida → Retenções/Pagamentos → Resultado),
-// simplificada e em linguagem mais direta para um cliente.
+// Estrutura inspirada na Demonstração de Liquidação de IRS da AT (Rendimento Coletável →
+// Coleta → Coleta Líquida → Retenções/Pagamentos → Resultado), em papel timbrado da RFF —
+// Rogério Fernandes Ferreira & Associados, SP, RL, com linguagem direta para o cliente (o
+// detalhe técnico equivalente à Demonstração de Liquidação fica no painel interno da
+// aplicação, não aqui).
 
 (function (root) {
+
+// Logótipo RFF (PNG, embutido em base64 — mantém a carta num único ficheiro autónomo,
+// sem dependências externas).
+const LOGO_RFF_BASE64 = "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";
 
 function formatarMoeda(valor) {
   const num = Number(valor) || 0;
@@ -7550,15 +7598,21 @@ function listaPortugues(itens) {
   return itens.slice(0, -1).join(", ") + " e " + itens[itens.length - 1];
 }
 
-// Cabeçalho ao estilo de uma carta de acompanhamento ("transmittal letter"): saudação
-// pelo nome, quando indicado; sem nome, mantém-se a identificação simples por NIF.
+function escHTML(texto) {
+  return String(texto === undefined || texto === null ? "" : texto)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Cabeçalho de carta formal: identificação do(s) destinatário(s) pelo nome, quando
+// indicado; sem nome, mantém-se a identificação simples por NIF.
 function cabecalhoDestinatario(agregado) {
   const nomes = [];
   if (agregado.nomeA) nomes.push(agregado.nomeA);
   if (agregado.tributacaoConjunta && agregado.nomeB) nomes.push(agregado.nomeB);
 
   if (!nomes.length) {
-    return `<p>Sujeito passivo A — NIF ${agregado.nifA}${agregado.tributacaoConjunta ? ` | Sujeito passivo B — NIF ${agregado.nifB}` : ""}</p>`;
+    return `<p class="saudacao">Exmo(a). Senhor(a),</p>
+    <p class="nota">Sujeito passivo A — NIF ${agregado.nifA}${agregado.tributacaoConjunta ? ` | Sujeito passivo B — NIF ${agregado.nifB}` : ""}</p>`;
   }
 
   const saudacaoNome = nomes.length > 1 ? "Exmos. Senhores" : "Exmo(a). Senhor(a)";
@@ -7567,14 +7621,7 @@ function cabecalhoDestinatario(agregado) {
     : `NIF ${agregado.nifA}`;
 
   return `<p class="saudacao">${saudacaoNome} ${escHTML(listaPortugues(nomes))},</p>
-  <p>Junto se remete a estimativa do Imposto sobre o Rendimento das Pessoas Singulares (IRS)
-  relativa aos rendimentos de ${agregado.ano}, elaborada com base nos elementos disponibilizados.</p>
   <p class="nota">${nifs}</p>`;
-}
-
-function escHTML(texto) {
-  return String(texto === undefined || texto === null ? "" : texto)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // Agrupa linhas de uma tabela de rendimentos pela nota/origem opcional que o utilizador
@@ -7593,10 +7640,7 @@ function notasPorOrigem(linhas, campoValor) {
 
 // Frase narrativa, em vez de uma simples lista, descrevendo o que foi considerado em
 // cada categoria e de onde veio — só quando há pelo menos uma linha com nota
-// preenchida (sem notas, a categoria fica só com o total, sem esta frase). Quando uma
-// única nota cobre a totalidade do valor, evita repetir o valor ("...pagos pela
-// entidade EDP."); com várias origens, ou quando as notas não cobrem tudo, enumera-as
-// e, havendo diferença, refere-a como "origem não especificada".
+// preenchida (sem notas, a categoria fica só com o total, sem esta frase).
 function fraseOrigem(totalCategoria, itens, { descricao, preposicaoSingular, verbo = "considerados" }) {
   if (!itens || !itens.length) return "";
   const somaNotas = itens.reduce((acc, i) => acc + i.valor, 0);
@@ -7615,9 +7659,8 @@ function fraseOrigem(totalCategoria, itens, { descricao, preposicaoSingular, ver
 }
 
 // Tabelas de rendimento com nota de origem que ainda não entram no motor de cálculo
-// (Anexo G Quadros 9/18, e todo o Anexo J — regime de não residentes). Mesmo assim, a
-// carta regista o que lá está, com um verbo diferente ("registados", não
-// "considerados") para não sugerir que esses valores influenciaram a estimativa.
+// (Anexo G Quadros 9/18). Regista-se o que lá está, com um verbo diferente
+// ("registados", não "considerados") para não sugerir que influenciou a estimativa.
 const TABELAS_SEM_CALCULO = [
   { chave: "anexoG09", campoValor: "valorRealizacao",
     descricao: "de valor de realização na alienação de partes sociais e valores mobiliários (Anexo G, Quadro 9)",
@@ -7627,30 +7670,6 @@ const TABELAS_SEM_CALCULO = [
     preposicaoSingular: "relativo a" },
   { chave: "anexoG18B", campoValor: "valorRealizacao",
     descricao: "de valor de realização na alienação de criptoativos (Anexo G, Quadro 18B)",
-    preposicaoSingular: "relativo a" },
-  { chave: "anexoJ04A", campoValor: "rendimentoBruto",
-    descricao: "de rendimentos do trabalho dependente obtidos no estrangeiro (Anexo J, Quadro 4A)",
-    preposicaoSingular: "pagos pela entidade" },
-  { chave: "anexoJ05A", campoValor: "rendimentoBruto",
-    descricao: "de rendimentos de pensões obtidos no estrangeiro (Anexo J, Quadro 5A)",
-    preposicaoSingular: "provenientes de" },
-  { chave: "anexoJ06A", campoValor: "rendimento",
-    descricao: "de rendimentos empresariais e profissionais obtidos no estrangeiro (Anexo J, Quadro 6A)",
-    preposicaoSingular: "provenientes de" },
-  { chave: "anexoJ07A", campoValor: "rendimentoLiquido",
-    descricao: "de rendimentos prediais obtidos no estrangeiro (Anexo J, Quadro 7A)",
-    preposicaoSingular: "relativo a" },
-  { chave: "anexoJ08A", campoValor: "rendimentoBruto",
-    descricao: "de rendimentos de capitais obtidos no estrangeiro (Anexo J, Quadro 8A)",
-    preposicaoSingular: "recebidos de" },
-  { chave: "anexoJ091A", campoValor: "valorRealizacao",
-    descricao: "de valor de realização na alienação de imóveis no estrangeiro (Anexo J, Quadro 9.1A)",
-    preposicaoSingular: "relativo a" },
-  { chave: "anexoJ092A", campoValor: "valorRealizacao",
-    descricao: "de valor de realização na alienação de partes sociais e valores mobiliários no estrangeiro (Anexo J, Quadro 9.2A)",
-    preposicaoSingular: "relativo a" },
-  { chave: "anexoJ094A", campoValor: "valorRealizacao",
-    descricao: "de valor de realização na alienação de criptoativos no estrangeiro (Anexo J, Quadro 9.4A)",
     preposicaoSingular: "relativo a" }
 ];
 
@@ -7667,40 +7686,73 @@ function frasesSemCalculo(notas) {
     .join("\n  ");
 }
 
-// Notas administrativas (regime de tributação, dependentes, contas no estrangeiro,
-// IBAN de reembolso) — identificação rápida do que foi considerado, ao estilo de uma
-// carta de acompanhamento. Só aparecem quando há algo a dizer (nunca uma lista vazia).
-function notasAdministrativas(agregado, notas) {
+// Discriminação de rendimentos do estrangeiro (Anexo J) provenientes de países,
+// territórios ou regiões com regime de tributação privilegiada, claramente mais
+// favorável (Portaria n.º 150/2004) — por país, cruzando o código de país de cada linha
+// com a lista oficial. Informativo: não tem efeito nesta estimativa além do que já esteja
+// refletido pelas taxas agravadas do art.º 72.º, n.º 18, CIRS, ou pela flag "paraíso
+// fiscal" de linhas nacionais equivalentes (Anexo E/G), tratadas à parte, acima.
+const FONTES_ANEXO_J_PARAISOS = [
+  { chave: "anexoJ04A", campoPais: "codPais", campoValor: "rendimentoBruto", label: "trabalho dependente" },
+  { chave: "anexoJ05A", campoPais: "codPais", campoValor: "rendimentoBruto", label: "pensões" },
+  { chave: "anexoJ06A", campoPais: "codPais", campoValor: "rendimento", label: "rendimentos empresariais/profissionais" },
+  { chave: "anexoJ07A", campoPais: "codPais", campoValor: "rendimentoLiquido", label: "rendimentos prediais" },
+  { chave: "anexoJ08A", campoPais: "codPais", campoValor: "rendimentoBruto", label: "rendimentos de capitais" },
+  { chave: "anexoJ091A", campoPais: "codPais", campoValor: "valorRealizacao", label: "alienação de imóveis" },
+  { chave: "anexoJ092A", campoPais: "codPais", campoValor: "valorRealizacao", label: "alienação de partes sociais/valores mobiliários" },
+  { chave: "anexoJ094A", campoPais: "codPaisFonte", campoValor: "valorRealizacao", label: "alienação de criptoativos" }
+];
+
+function discriminacaoParaisosFiscais(notas, parametros) {
+  const lista = (parametros && parametros.paraisosFiscaisPortaria150_2004) || [];
+  const nomesPorCodigo = new Map(lista.map(p => [String(p.codigo), p.nome]));
   const n = notas || {};
-  const itens = [];
+  const porPais = new Map();
 
-  itens.push(agregado.tributacaoConjunta ? "Tributação conjunta" : "Tributação separada");
+  FONTES_ANEXO_J_PARAISOS.forEach(f => {
+    (n[f.chave] || []).forEach(l => {
+      const codigo = l[f.campoPais] ? String(l[f.campoPais]) : "";
+      if (!nomesPorCodigo.has(codigo)) return;
+      const valor = Number(l[f.campoValor]) || 0;
+      if (valor <= 0.005) return;
+      const atual = porPais.get(codigo) || { pais: nomesPorCodigo.get(codigo), total: 0, detalhe: [] };
+      atual.total += valor;
+      atual.detalhe.push({ label: f.label, valor });
+      porPais.set(codigo, atual);
+    });
+  });
 
-  const dependentes = n.dependentes || [];
-  if (dependentes.length) {
-    const nomes = dependentes.map(d => escHTML(d.nome || d.nif || "(sem identificação)"));
-    itens.push(`${dependentes.length} dependente(s): ${listaPortugues(nomes)}`);
-  }
+  const porPaisArray = [...porPais.values()].sort((a, b) => b.total - a.total);
+  const total = porPaisArray.reduce((acc, p) => acc + p.total, 0);
+  return { porPais: porPaisArray, total };
+}
 
-  const contasIban = (n.contasEstrangeiroIbanBic || []).filter(c => c.iban);
-  const contasOutras = (n.contasEstrangeiroOutras || []).filter(c => c.outrosNumIdentificacao);
-  const totalContas = contasIban.length + contasOutras.length;
-  if (totalContas) {
-    const identificacoes = [...contasIban.map(c => escHTML(c.iban)), ...contasOutras.map(c => escHTML(c.outrosNumIdentificacao))];
-    itens.push(`${totalContas} conta(s) no estrangeiro declarada(s) (Anexo J, Quadro 11): ${listaPortugues(identificacoes)}`);
-  }
+function seccaoParaisosFiscais(notas, parametros) {
+  const { porPais, total } = discriminacaoParaisosFiscais(notas, parametros);
+  if (!porPais.length) return "";
 
-  if (agregado.iban) itens.push(`IBAN para reembolso: ${escHTML(agregado.iban)}`);
+  const linhas = porPais.map(p => {
+    const detalhe = p.detalhe.map(d => `${d.label} (${formatarMoeda(d.valor)} €)`).join(", ");
+    return `<tr><td>${escHTML(p.pais)}</td><td>${detalhe}</td><td>${formatarMoeda(p.total)} €</td></tr>`;
+  }).join("");
 
-  if (!itens.length) return "";
-  return `<ul class="elementos-considerados">${itens.map(i => `<li>${i}</li>`).join("")}</ul>`;
+  return `
+  <h2>Rendimentos de jurisdições com regime fiscal privilegiado</h2>
+  <table>
+    <thead><tr><th>País/território</th><th>Origem</th><th>Valor</th></tr></thead>
+    <tbody>${linhas}</tbody>
+  </table>
+  <p class="nota">Rendimentos do estrangeiro provenientes de países, territórios ou regiões com
+  regime de tributação privilegiada, claramente mais favorável (Portaria n.º 150/2004, de 13 de
+  fevereiro) — total de ${formatarMoeda(total)} €. A sua origem pode determinar regras especiais
+  (taxas agravadas, prazos de caducidade alargados ou ónus de prova acrescido) que avaliamos caso
+  a caso.</p>`;
 }
 
 // Nota explicativa dos regimes especiais da Categoria A que reduzem o rendimento
-// tributável para além da dedução específica (ex-residentes, rendas vitalícias,
-// deficiência do titular, IRS Jovem, pensão de alimentos autónoma) — para que a aritmética
-// "bruto − dedução específica" da tabela principal não pareça não bater certo com o
-// rendimento coletável final. Só aparece quando pelo menos um destes regimes se aplicou.
+// tributável para além da dedução específica — para que a aritmética "bruto − dedução
+// específica" da tabela principal não pareça não bater certo com o rendimento coletável
+// final. Só aparece quando pelo menos um destes regimes se aplicou.
 function notaExclusoesCategoriaA(categoriaA) {
   if (!categoriaA) return "";
   const titulares = [categoriaA.porTitular.A, categoriaA.porTitular.B, categoriaA.porTitular.D1];
@@ -7711,35 +7763,30 @@ function notaExclusoesCategoriaA(categoriaA) {
   const pensaoAutonoma = categoriaA.pensaoAlimentos405 || 0;
 
   const itens = [];
-  if (exResidente > 0.005) itens.push(`exclusão de 50% por ex-residente (art.º 12.º-A): ${formatarMoeda(exResidente)} €`);
-  if (deficiencia > 0.005) itens.push(`exclusão por deficiência do titular (art.º 56.º-A): ${formatarMoeda(deficiencia)} €`);
-  if (irsJovem > 0.005) itens.push(`isenção IRS Jovem (art.º 12.º-B): ${formatarMoeda(irsJovem)} €`);
-  if (pensaoAutonoma > 0.005) itens.push(`${formatarMoeda(pensaoAutonoma)} € de pensão de alimentos, tributados à parte a 20% (não entram neste total)`);
+  if (exResidente > 0.005) itens.push(`exclusão de 50% por ex-residente: ${formatarMoeda(exResidente)} €`);
+  if (deficiencia > 0.005) itens.push(`exclusão por deficiência do titular: ${formatarMoeda(deficiencia)} €`);
+  if (irsJovem > 0.005) itens.push(`isenção IRS Jovem: ${formatarMoeda(irsJovem)} €`);
+  if (pensaoAutonoma > 0.005) itens.push(`${formatarMoeda(pensaoAutonoma)} € de pensão de alimentos, tributados à parte a 20%`);
 
   if (!itens.length) return "";
-  return `<p class="nota">Além da dedução específica, o rendimento da Categoria A já reflete: ${itens.join("; ")}.</p>`;
+  return `<p class="nota">O rendimento da Categoria A já reflete: ${itens.join("; ")}.</p>`;
 }
 
-// Equivalente, para a Categoria B, da nota acima: dedução das contribuições para a Segurança
-// Social que excedam 10% do bruto (art.º 31.º, n.º 2), redução de coeficientes no início de
-// atividade, ex-residentes, deficiência do titular e IRS Jovem (arts. 12.º-A, 12.º-B e
-// 56.º-A) — para que "bruto → após coeficiente" não pareça não bater certo com o rendimento
-// tributável final apresentado.
 function notaExclusoesCategoriaB(categoriaB) {
   if (!categoriaB) return "";
   const itens = [];
   if (categoriaB.deducaoContribuicoes > 0.005) {
-    itens.push(`dedução de contribuições para a Segurança Social acima de 10% do bruto (art.º 31.º, n.º 2): ${formatarMoeda(categoriaB.deducaoContribuicoes)} €`);
+    itens.push(`dedução de contribuições para a Segurança Social acima de 10% do bruto: ${formatarMoeda(categoriaB.deducaoContribuicoes)} €`);
   }
-  if (categoriaB.exclusaoExResidente > 0.005) itens.push(`exclusão de 50% por ex-residente (art.º 12.º-A): ${formatarMoeda(categoriaB.exclusaoExResidente)} €`);
-  if (categoriaB.exclusaoDeficiencia > 0.005) itens.push(`exclusão por deficiência do titular (art.º 56.º-A): ${formatarMoeda(categoriaB.exclusaoDeficiencia)} €`);
-  if (categoriaB.isencaoIrsJovem > 0.005) itens.push(`isenção IRS Jovem (art.º 12.º-B): ${formatarMoeda(categoriaB.isencaoIrsJovem)} €`);
+  if (categoriaB.exclusaoExResidente > 0.005) itens.push(`exclusão de 50% por ex-residente: ${formatarMoeda(categoriaB.exclusaoExResidente)} €`);
+  if (categoriaB.exclusaoDeficiencia > 0.005) itens.push(`exclusão por deficiência do titular: ${formatarMoeda(categoriaB.exclusaoDeficiencia)} €`);
+  if (categoriaB.isencaoIrsJovem > 0.005) itens.push(`isenção IRS Jovem: ${formatarMoeda(categoriaB.isencaoIrsJovem)} €`);
 
   if (!itens.length) return "";
   return `<p class="nota">O rendimento tributável da Categoria B já reflete: ${itens.join("; ")}.</p>`;
 }
 
-function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
+function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao }) {
   const nomeAno = agregado.ano;
   const sinalResultado = resultado.tipoResultado === "reembolso" ? "Reembolso estimado" : "Valor estimado a pagar";
   const valorAbs = formatarMoeda(Math.abs(resultado.resultado));
@@ -7811,7 +7858,24 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   const fraseG07 = fraseOrigem(totalRealizacaoG07, notasG07,
     { descricao: "de valor de realização em cessões de posições contratuais/direitos (Anexo G, Quadro 7)", preposicaoSingular: "relativo a" });
   const frasesOutros = frasesSemCalculo(n);
-  const notasAdmin = notasAdministrativas(agregado, n);
+  const seccaoParaisos = seccaoParaisosFiscais(n, parametros || {});
+
+  const dependentes = n.dependentes || [];
+  const itensAdmin = [];
+  itensAdmin.push(agregado.tributacaoConjunta ? "Tributação conjunta" : "Tributação separada");
+  if (dependentes.length) {
+    const nomes = dependentes.map(d => escHTML(d.nome || d.nif || "(sem identificação)"));
+    itensAdmin.push(`${dependentes.length} dependente(s): ${listaPortugues(nomes)}`);
+  }
+  const contasIban = (n.contasEstrangeiroIbanBic || []).filter(c => c.iban);
+  const contasOutras = (n.contasEstrangeiroOutras || []).filter(c => c.outrosNumIdentificacao);
+  const totalContas = contasIban.length + contasOutras.length;
+  if (totalContas) {
+    const identificacoes = [...contasIban.map(c => escHTML(c.iban)), ...contasOutras.map(c => escHTML(c.outrosNumIdentificacao))];
+    itensAdmin.push(`${totalContas} conta(s) no estrangeiro declarada(s): ${listaPortugues(identificacoes)}`);
+  }
+  if (agregado.iban) itensAdmin.push(`IBAN para reembolso: ${escHTML(agregado.iban)}`);
+  const notasAdmin = itensAdmin.length ? `<ul class="elementos-considerados">${itensAdmin.map(i => `<li>${i}</li>`).join("")}</ul>` : "";
 
   return `<!doctype html>
 <html lang="pt">
@@ -7819,29 +7883,53 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
 <meta charset="utf-8">
 <title>Estimativa de IRS ${nomeAno}</title>
 <style>
-  body { font-family: Georgia, "Times New Roman", serif; max-width: 700px; margin: 40px auto; color: #1a1a1a; line-height: 1.5; }
-  h1 { font-size: 1.3rem; border-bottom: 2px solid #333; padding-bottom: 8px; }
-  h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.03em; color: #444; margin: 26px 0 4px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  :root {
+    --accent: #7a4a2e;
+    --accent-dark: #5c3a28;
+    --ink: #2b2825;
+    --muted: #6b6259;
+    --rule: #d8cfc4;
+    --paper: #fdfcfa;
+  }
+  body { font-family: Georgia, "Times New Roman", serif; max-width: 700px; margin: 40px auto; padding: 0 20px;
+    color: var(--ink); line-height: 1.55; background: var(--paper); }
+  .letterhead { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    border-bottom: 2px solid var(--accent); padding-bottom: 14px; margin-bottom: 22px; }
+  .letterhead img { height: 46px; display: block; }
+  .letterhead .data { font-size: 0.8rem; color: var(--muted); text-align: right; white-space: nowrap; }
+  .assunto { font-weight: bold; margin: 18px 0 14px; }
+  h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-dark);
+    margin: 28px 0 6px; border-bottom: 1px solid var(--rule); padding-bottom: 4px; }
   table { width: 100%; border-collapse: collapse; margin: 4px 0; }
-  td, th { padding: 5px 8px; text-align: left; border-bottom: 1px solid #eee; }
-  td:last-child { text-align: right; }
-  tr.destaque td { font-weight: bold; border-top: 1px solid #999; border-bottom: none; }
-  .resultado-final { margin-top: 24px; padding: 16px; background: #f7f7f5; border-radius: 6px; text-align: center; }
-  .resultado-final .valor { font-size: 1.6rem; font-weight: bold; }
-  .taxa-efetiva { text-align: center; color: #555; font-size: 0.85rem; margin-top: 6px; }
-  .nota { font-size: 0.8rem; color: #666; margin: 4px 0 0; }
-  .saudacao { font-weight: bold; margin-top: 18px; }
-  .elementos-considerados { font-size: 0.85rem; color: #444; margin: 8px 0 0; padding-left: 20px; }
+  td, th { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--rule); }
+  td:last-child, th:last-child { text-align: right; }
+  tr.destaque td { font-weight: bold; border-top: 1px solid var(--accent); border-bottom: none; }
+  .resultado-final { margin-top: 26px; padding: 18px; border: 1px solid var(--accent); border-radius: 2px; text-align: center; }
+  .resultado-final .rotulo { font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .resultado-final .valor { font-size: 1.6rem; font-weight: bold; color: var(--accent-dark); margin-top: 4px; }
+  .taxa-efetiva { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+  .nota { font-size: 0.82rem; color: var(--muted); margin: 4px 0 0; }
+  .saudacao { font-weight: bold; margin-top: 4px; }
+  .elementos-considerados { font-size: 0.85rem; color: var(--ink); margin: 8px 0 0; padding-left: 20px; }
   .elementos-considerados li { margin-bottom: 2px; }
-  .aviso { margin-top: 30px; padding: 12px; background: #f5f5f0; border-left: 4px solid #999; font-size: 0.85rem; }
+  .despedida { margin-top: 30px; }
+  .assinatura { margin-top: 6px; font-weight: bold; color: var(--accent-dark); }
+  .rodape-legal { margin-top: 34px; padding-top: 10px; border-top: 1px solid var(--rule);
+    font-size: 0.75rem; color: var(--muted); }
   @media print { .no-print { display: none; } }
 </style>
 </head>
 <body>
-  <button class="no-print" onclick="window.print()">Imprimir / Guardar como PDF</button>
-  <h1>Estimativa de IRS — Rendimentos de ${nomeAno}</h1>
-  <p>Data de emissão: ${dataGeracao}</p>
+  <button class="no-print" onclick="window.print()" style="float:right">Imprimir / Guardar como PDF</button>
+  <div class="letterhead">
+    <img src="data:image/png;base64,${LOGO_RFF_BASE64}" alt="Rogério Fernandes Ferreira &amp; Associados">
+    <div class="data">${dataGeracao}</div>
+  </div>
+
   ${cabecalhoDestinatario(agregado)}
+  <p class="assunto">Assunto: Estimativa de Imposto sobre o Rendimento das Pessoas Singulares (IRS) — rendimentos de ${nomeAno}</p>
+  <p>Na sequência do nosso mandato, remetemos a estimativa de IRS relativa aos rendimentos de
+  ${nomeAno}, elaborada com base nos elementos disponibilizados.</p>
   ${notasAdmin}
 
   <h2>Rendimentos</h2>
@@ -7865,7 +7953,7 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temAnexoJCategoriaF && !isencaoAnexoL.isentoF ? linha("Categoria F — rendimento predial do estrangeiro (Anexo J)", anexoJCategoriaF.rendimentoLiquido) : ""}
     ${temAnexoJCategoriaE && !isencaoAnexoL.isentoE ? linha("Categoria E — rendimento de capitais do estrangeiro (Anexo J)", anexoJCategoriaE.rendimentoBruto) : ""}
     ${temAnexoJCategoriaG && !isencaoAnexoL.isentoG ? linha("Categoria G — mais-valias do estrangeiro (Anexo J)", rendimentoAnexoJCategoriaG) : ""}
-    ${temRendimentoIsentoEstrangeiro ? linha("Rendimentos do estrangeiro isentos, com progressividade (RNH/IFICI — Anexo L)", rendimentoIsentoEstrangeiro.total) : ""}
+    ${temRendimentoIsentoEstrangeiro ? linha("Rendimentos do estrangeiro isentos, com progressividade", rendimentoIsentoEstrangeiro.total) : ""}
     ${linha("Rendimento coletável", resultado.rendimentoLiquido, { destaque: true })}
   </table>
   ${notaExclusoesA}
@@ -7873,73 +7961,59 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   ${fraseB}
   ${notaExclusoesB}
   ${temAcrescimo ? `<p class="nota">O acréscimo à Categoria B reflete a regra do regime simplificado: as despesas
-  comprovadas (contribuições para a Segurança Social e despesas gerais do e-fatura) têm de atingir 15%
-  dos rendimentos sujeitos a coeficiente reduzido; o que falta acresce ao rendimento tributável.</p>` : ""}
+  comprovadas têm de atingir 15% dos rendimentos sujeitos a coeficiente reduzido; o que falta
+  acresce ao rendimento tributável.</p>` : ""}
   ${fraseE}
-  ${temCategoriaE && !categoriaE.optaEnglobamento ? `<p class="nota">Os rendimentos de capitais (Categoria E)
-  não englobados são tributados à parte, à taxa especial de ${(categoriaE.taxaEspecial * 100).toFixed(0)}%
-  (a confirmar consoante o tipo de rendimento)${categoriaE.rendimentoBrutoParaisoFiscal > 0.005
+  ${temCategoriaE && !categoriaE.optaEnglobamento ? `<p class="nota">Os rendimentos de capitais não
+  englobados são tributados à parte, à taxa especial de ${(categoriaE.taxaEspecial * 100).toFixed(0)}%${categoriaE.rendimentoBrutoParaisoFiscal > 0.005
     ? `, exceto ${formatarMoeda(categoriaE.rendimentoBrutoParaisoFiscal)} € sujeitos à taxa agravada de
-  ${(categoriaE.taxaParaisoFiscal * 100).toFixed(0)}% (art.º 72.º, n.º 18, CIRS — território com regime
-  fiscal mais favorável)` : ""}, somando-se diretamente à coleta líquida.</p>` : ""}
+  ${(categoriaE.taxaParaisoFiscal * 100).toFixed(0)}% (território com regime fiscal mais favorável)` : ""}.</p>` : ""}
   ${temCategoriaE && categoriaE.optaEnglobamento && categoriaE.exclusaoDividendos > 0.005
-    ? `<p class="nota">Dos rendimentos englobados da Categoria E, ${formatarMoeda(categoriaE.exclusaoDividendos)} €
-  correspondem a dividendos que só contam a 50% do valor distribuído (art.º 40.º-A do CIRS).</p>` : ""}
+    ? `<p class="nota">Dos rendimentos englobados, ${formatarMoeda(categoriaE.exclusaoDividendos)} €
+  correspondem a dividendos que só contam a 50% do valor distribuído.</p>` : ""}
   ${temCategoriaG ? `<p class="nota">Mais-valias imobiliárias (Anexo G, Quadro 4): saldo de
   ${formatarMoeda(categoriaG.saldo)} € entre valor de realização e valor de aquisição corrigido pela
   desvalorização monetária.
   ${categoriaG.reinvestimento && categoriaG.reinvestimento.ganhoExcluidoReinvestimento > 0
-    ? `Deste saldo, ${formatarMoeda(categoriaG.reinvestimento.ganhoExcluidoReinvestimento)} € ficam excluídos
-  de tributação por reinvestimento em habitação própria e permanente (Quadro 5, art.º 10.º, n.º 5, do CIRS).`
-    : ""}
-  Do que resta, apenas 50% é tributado quando positivo (art.º 43.º, n.º 2, do CIRS).
-  ${categoriaG.linhasExcluidas > 0 ? `${categoriaG.linhasExcluidas} imóvel(is) do Quadro 4 não entra(m)
-  neste cálculo (reabilitação/EGF-UGF/alienação isenta ao Estado — tratamento próprio ainda não
-  implementado).` : ""}</p>` : ""}
+    ? ` Deste saldo, ${formatarMoeda(categoriaG.reinvestimento.ganhoExcluidoReinvestimento)} € ficam excluídos
+  por reinvestimento em habitação própria e permanente.`
+    : ""} Do que resta, apenas 50% é tributado quando positivo.
+  ${categoriaG.linhasExcluidas > 0 ? ` ${categoriaG.linhasExcluidas} imóvel(is) do Quadro 4 não
+  entra(m) neste cálculo (reabilitação/EGF-UGF/alienação isenta ao Estado).` : ""}</p>` : ""}
   ${fraseG04}
-  ${temCategoriaGQuadro07 ? `<p class="nota">Cessão de posições contratuais/direitos sobre bens imóveis
-  (Anexo G, Quadro 7): saldo de ${formatarMoeda(categoriaGQuadro07.saldo)} € entre valor de realização e
-  valor de aquisição do direito, do qual apenas 50% é tributado quando positivo (art.º 43.º, n.º 2, do
-  CIRS).</p>` : ""}
+  ${temCategoriaGQuadro07 ? `<p class="nota">Cessão de posições contratuais/direitos sobre bens
+  imóveis (Anexo G, Quadro 7): saldo de ${formatarMoeda(categoriaGQuadro07.saldo)} €, do qual apenas
+  50% é tributado quando positivo.</p>` : ""}
   ${fraseG07}
   ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento ? `<p class="nota">Mais-valias
-  mobiliárias e criptoativos (Anexo G, Quadros 6, 8, 9, 10, 11B, 13, 14 e 18): tributadas à parte, à
-  taxa especial de ${(categoriaGMobiliaria.taxaEspecial * 100).toFixed(0)}%${categoriaGMobiliaria.rendimentoParaisoFiscal > 0.005
+  mobiliárias e criptoativos: tributadas à parte, à taxa especial de
+  ${(categoriaGMobiliaria.taxaEspecial * 100).toFixed(0)}%${categoriaGMobiliaria.rendimentoParaisoFiscal > 0.005
     ? ` (${formatarMoeda(categoriaGMobiliaria.rendimentoParaisoFiscal)} € à taxa agravada de
-  ${(categoriaGMobiliaria.taxaParaisoFiscal * 100).toFixed(0)}%, art.º 72.º, n.º 18, CIRS)` : ""},
-  somando-se diretamente à coleta líquida. Já refletem a exclusão de 50% para partes sociais de
-  micro/pequenas empresas e a exclusão por prazo de detenção para valores mobiliários admitidos à
-  negociação/OIC abertos (art.º 43.º, n.ºs 3 e 5), e a isenção total dos criptoativos detidos há 365
-  dias ou mais (n.º 22, exceto no Quadro 18B).</p>` : ""}
+  ${(categoriaGMobiliaria.taxaParaisoFiscal * 100).toFixed(0)}%, território com regime fiscal mais
+  favorável)` : ""}. Já refletem a exclusão para micro/pequenas empresas e por prazo de detenção, e a
+  isenção dos criptoativos detidos há 365 dias ou mais.</p>` : ""}
   ${temExclusaoPropIntelectualH ? `<p class="nota">O rendimento global já reflete uma exclusão de
-  ${formatarMoeda(exclusaoPropIntelectualH.exclusao)} € de propriedade intelectual (Anexo H, Quadro 5),
-  que só conta por 50% no englobamento, com teto de 10.000,00 € (art.º 58.º do EBF).</p>` : ""}
+  ${formatarMoeda(exclusaoPropIntelectualH.exclusao)} € de propriedade intelectual (art.º 58.º do
+  EBF).</p>` : ""}
   ${temAnexoJCategoriaAH && !isencaoAnexoL.isentoAH ? `<p class="nota">O rendimento da Categoria A inclui ${formatarMoeda(anexoJCategoriaAH.bruto)} €
-  de trabalho dependente e/ou pensões obtidos no estrangeiro (Anexo J).</p>` : ""}
-  ${temAlgumaCategoriaNaoIsenta ? `<p class="nota">Os rendimentos do estrangeiro (Anexo J) não isentos dão direito
-  a um crédito de imposto por dupla tributação jurídica internacional (art.º 81.º do CIRS) — o menor entre o
-  imposto pago no estrangeiro e a parte do imposto português correspondente a esse rendimento, por categoria.
-  Simplificação: sem o limite adicional por convenção para evitar a dupla tributação (quando exista) nem a
-  distinção entre os métodos de isenção ou crédito consoante a convenção aplicável a cada país — assume-se
-  sempre o método do crédito.</p>` : ""}
-  ${temRendimentoIsentoEstrangeiro ? `<p class="nota">Os rendimentos do estrangeiro isentos (Anexo L — residente
-  não habitual ou incentivo fiscal à investigação científica e inovação) não entram na coleta, mas contam para
-  determinar a taxa aplicada ao restante rendimento coletável (isenção com progressividade, art.º 81.º,
-  n.ºs 4/7/9, do CIRS) — aproximação pela taxa média, resultando numa taxa efetiva de
-  ${(resultado.taxaMediaProgressividade * 100).toFixed(2)}% sobre o rendimento coletável. Para o residente não
-  habitual, cobre apenas as Categorias A/B/H (Quadros 5A/5B do Anexo L); para o incentivo fiscal à investigação
-  científica e inovação, cobre também as Categorias E/F/G (art.º 81.º, n.º 4). Assume-se a elegibilidade
-  declarada pelo utilizador, sem verificar as condições de tributação no outro Estado.</p>` : ""}
-  ${temIficiNacional ? `<p class="nota">O rendimento líquido qualificado do regime do incentivo fiscal à
-  investigação científica e inovação (Anexo L, Quadro 4A/4B — já incluído, em bruto, nas Categorias A/B) é
-  tributado à parte, à taxa especial de ${(ificiNacional.taxaEspecial * 100).toFixed(0)}% (art.º 58.º-A do EBF),
-  salvo opção pelo englobamento (Quadro 7). O rendimento líquido é aproximado pela mesma proporção líquido/bruto
-  da categoria a que pertence.</p>` : ""}
+  de trabalho dependente e/ou pensões obtidos no estrangeiro.</p>` : ""}
+  ${temAlgumaCategoriaNaoIsenta ? `<p class="nota">Os rendimentos do estrangeiro não isentos dão
+  direito a um crédito de imposto por dupla tributação jurídica internacional (art.º 81.º do CIRS),
+  refletido mais abaixo.</p>` : ""}
+  ${temRendimentoIsentoEstrangeiro ? `<p class="nota">Os rendimentos do estrangeiro isentos (regime
+  de residente não habitual ou de incentivo fiscal à investigação científica e inovação) não entram
+  na coleta, mas elevam a taxa aplicada ao restante rendimento para
+  ${(resultado.taxaMediaProgressividade * 100).toFixed(2)}% (isenção com progressividade, art.º 81.º,
+  CIRS).</p>` : ""}
+  ${temIficiNacional ? `<p class="nota">O rendimento qualificado do incentivo fiscal à investigação
+  científica e inovação é tributado à parte, à taxa especial de
+  ${(ificiNacional.taxaEspecial * 100).toFixed(0)}% (art.º 58.º-A do EBF).</p>` : ""}
   ${frasesOutros ? `
   <h2>Outros elementos registados</h2>
-  <p class="nota">Os valores seguintes foram registados na aplicação mas ainda não têm reflexo nesta
-  estimativa (ver aviso final sobre o âmbito atual do cálculo):</p>
+  <p class="nota">Os valores seguintes constam dos elementos recebidos mas ainda não têm reflexo
+  nesta estimativa:</p>
   ${frasesOutros}` : ""}
+  ${seccaoParaisos}
 
   <h2>Apuramento do imposto</h2>
   <table>
@@ -7957,11 +8031,11 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
     ${temCategoriaGMobiliaria && !categoriaGMobiliaria.optaEnglobamento
       ? linha("Coleta especial (Categoria G — mobiliárias/criptoativos)", categoriaGMobiliaria.coletaEspecial)
       : ""}
-    ${temAnexoJCategoriaF && !anexoJCategoriaF.optaEnglobamento && !isencaoAnexoL.isentoF ? linha("Coleta especial (Categoria F, estrangeiro — Anexo J)", anexoJCategoriaF.coletaEspecial) : ""}
-    ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento && !isencaoAnexoL.isentoE ? linha("Coleta especial (Categoria E, estrangeiro — Anexo J)", anexoJCategoriaE.coletaEspecial) : ""}
-    ${anexoJCategoriaG.coletaEspecial > 0.005 && !isencaoAnexoL.isentoG ? linha("Coleta especial (Categoria G, estrangeiro — Anexo J)", anexoJCategoriaG.coletaEspecial) : ""}
-    ${temIficiNacional ? linha("Coleta especial (Categoria A/B, regime IFICI — Anexo L)", ificiNacional.coletaEspecial) : ""}
-    ${temCreditoImposto ? linha("Crédito de imposto por dupla tributação internacional (Anexo J)", -creditoImposto.totalCredito) : ""}
+    ${temAnexoJCategoriaF && !anexoJCategoriaF.optaEnglobamento && !isencaoAnexoL.isentoF ? linha("Coleta especial (Categoria F, estrangeiro)", anexoJCategoriaF.coletaEspecial) : ""}
+    ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento && !isencaoAnexoL.isentoE ? linha("Coleta especial (Categoria E, estrangeiro)", anexoJCategoriaE.coletaEspecial) : ""}
+    ${anexoJCategoriaG.coletaEspecial > 0.005 && !isencaoAnexoL.isentoG ? linha("Coleta especial (Categoria G, estrangeiro)", anexoJCategoriaG.coletaEspecial) : ""}
+    ${temIficiNacional ? linha("Coleta especial (incentivo fiscal à investigação científica e inovação)", ificiNacional.coletaEspecial) : ""}
+    ${temCreditoImposto ? linha("Crédito de imposto por dupla tributação internacional", -creditoImposto.totalCredito) : ""}
     ${linha("Coleta líquida", resultado.coletaLiquida, { destaque: true })}
   </table>
 
@@ -7972,19 +8046,25 @@ function gerarCartaHTML({ agregado, resultado, notas, dataGeracao }) {
   </table>
 
   <div class="resultado-final">
-    <div>${sinalResultado.toUpperCase()}</div>
+    <div class="rotulo">${sinalResultado}</div>
     <div class="valor">${valorAbs} €</div>
   </div>
   <p class="taxa-efetiva">Taxa efetiva de tributação: ${formatarPercentagem(resultado.taxaEfetiva)}</p>
 
-  <p style="margin-top:24px">Esta estimativa segue a estrutura da Demonstração de Liquidação de IRS emitida
-  pela Autoridade Tributária, mas foi simplificada e não substitui a declaração oficial submetida no
-  Portal das Finanças, nem constitui aconselhamento fiscal definitivo.</p>
+  <div class="despedida">
+    <p>Ficamos ao dispor para qualquer esclarecimento adicional.</p>
+    <p>Com os melhores cumprimentos,</p>
+    <p class="assinatura">Rogério Fernandes Ferreira &amp; Associados<br>Sociedade de Advogados, SP, RL</p>
+  </div>
 
-  <div class="aviso">
-    <strong>Aviso:</strong> Estimativa gerada por ferramenta interna de simulação, com base em
-    parâmetros fiscais que devem ser confirmados antes de qualquer decisão. Os valores finais podem
-    diferir dos apurados pela Autoridade Tributária.
+  <div class="rodape-legal">
+    Esta estimativa foi elaborada com base nos elementos disponibilizados à data de
+    ${dataGeracao} e nos parâmetros fiscais aplicáveis aos rendimentos de ${nomeAno} conhecidos
+    nessa data. Não substitui a declaração de rendimentos a submeter no Portal das Finanças nem
+    constitui, por si só, aconselhamento fiscal definitivo sobre a situação concreta do(s)
+    destinatário(s) — eventuais alterações legislativas, a confirmação de elementos ainda em
+    falta, ou factos não comunicados à data desta estimativa podem determinar um valor final
+    diferente do aqui apurado.
   </div>
 </body>
 </html>`;
@@ -13867,6 +13947,7 @@ if (typeof module !== "undefined" && module.exports) {
       agregado: window._ultimoAgregado,
       resultado: window._ultimoResultado,
       notas: window._ultimoNotas,
+      parametros,
       dataGeracao: new Date().toLocaleDateString("pt-PT")
     });
     const janela = window.open("", "_blank");

@@ -373,6 +373,48 @@ const PARAMETROS_2025 = {
     { de: 2022, ate: 2022, coeficiente: 1.06 },
     { de: 2023, ate: 2023, coeficiente: 1.02 },
     { de: 2024, ate: 2024, coeficiente: 1.00 }
+  ],
+  // Lista de países, territórios e regiões com regime de tributação privilegiada, claramente
+  // mais favorável (Portaria n.º 150/2004, de 13 de fevereiro, redação em vigor desde
+  // 2025-09-06), usada só para informação na carta ao cliente (discriminação de rendimentos
+  // do estrangeiro com origem nestas jurisdições — não tem qualquer efeito de cálculo, que já
+  // é tratado à parte pela flag "paraisoFiscal" de cada linha, onde exista, e pelas taxas
+  // agravadas do art.º 72.º, n.º 18, CIRS). Códigos e nomes conforme a lista de países desta
+  // aplicação (ISO 3166-1 numérico); "Antilhas Holandesas" e "Ilhas do Pacífico não
+  // compreendidas nos restantes números" (itens 4 e 54 da portaria) não têm código próprio
+  // nesta lista e ficam de fora. Ascensão, Santa Helena e Tristão da Cunha (itens 6, 64 e 76
+  // da portaria) partilham o mesmo código (654).
+  paraisosFiscaisPortaria150_2004: [
+    { codigo: "660", nome: "Anguilla" }, { codigo: "28", nome: "Antígua e Barbuda" },
+    { codigo: "533", nome: "Aruba" }, { codigo: "654", nome: "Santa Helena, Ascensão e Tristão da Cunha" },
+    { codigo: "44", nome: "Baamas" }, { codigo: "48", nome: "Barém" }, { codigo: "52", nome: "Barbados" },
+    { codigo: "84", nome: "Belize" }, { codigo: "60", nome: "Bermudas" }, { codigo: "68", nome: "Bolívia" },
+    { codigo: "96", nome: "Brunei" }, { codigo: "831", nome: "Guernesey" }, { codigo: "832", nome: "Jersey" },
+    { codigo: "136", nome: "Ilhas Caimão" }, { codigo: "166", nome: "Ilhas dos Cocos" },
+    { codigo: "184", nome: "Ilhas Cook" }, { codigo: "188", nome: "Costa Rica" }, { codigo: "262", nome: "Jibuti" },
+    { codigo: "212", nome: "Dominica" }, { codigo: "784", nome: "Emirados Árabes Unidos" },
+    { codigo: "238", nome: "Ilhas Falkland (Malvinas)" }, { codigo: "242", nome: "Fiji" },
+    { codigo: "270", nome: "Gâmbia" }, { codigo: "308", nome: "Granada" }, { codigo: "292", nome: "Gibraltar" },
+    { codigo: "316", nome: "Guame" }, { codigo: "328", nome: "Guiana" }, { codigo: "340", nome: "Honduras" },
+    { codigo: "388", nome: "Jamaica" }, { codigo: "400", nome: "Jordânia" },
+    { codigo: "980", nome: "Ilha de Queshm (Irão)" }, { codigo: "296", nome: "Quiribáti" },
+    { codigo: "414", nome: "Koweit" }, { codigo: "981", nome: "Labuán (Malásia)" },
+    { codigo: "422", nome: "Líbano" }, { codigo: "430", nome: "Libéria" }, { codigo: "462", nome: "Maldivas" },
+    { codigo: "833", nome: "Ilha de Man" }, { codigo: "580", nome: "Ilhas Marianas do Norte" },
+    { codigo: "584", nome: "Ilhas Marshall" }, { codigo: "480", nome: "Maurícia" }, { codigo: "492", nome: "Mónaco" },
+    { codigo: "500", nome: "Monserrate" }, { codigo: "520", nome: "Nauru" }, { codigo: "162", nome: "Ilha do Natal" },
+    { codigo: "570", nome: "Niuê" }, { codigo: "574", nome: "Ilha Norfolk" }, { codigo: "512", nome: "Omã" },
+    { codigo: "585", nome: "Palau" }, { codigo: "591", nome: "Panamá" }, { codigo: "612", nome: "Ilhas Pitcairn" },
+    { codigo: "258", nome: "Polinésia Francesa" }, { codigo: "630", nome: "Porto Rico" }, { codigo: "634", nome: "Catar" },
+    { codigo: "90", nome: "Ilhas Salomão" }, { codigo: "16", nome: "Samoa Americana" }, { codigo: "882", nome: "Samoa" },
+    { codigo: "662", nome: "Santa Lúcia" }, { codigo: "659", nome: "São Cristóvão e Neves" },
+    { codigo: "674", nome: "São Marinho" }, { codigo: "666", nome: "São Pedro e Miquelão" },
+    { codigo: "670", nome: "São Vicente e Granadinas" }, { codigo: "690", nome: "Seicheles" },
+    { codigo: "748", nome: "Suazilândia" }, { codigo: "744", nome: "Svalbard e Jan Mayen" },
+    { codigo: "772", nome: "Toquelau" }, { codigo: "776", nome: "Tonga" }, { codigo: "780", nome: "Trindade e Tobago" },
+    { codigo: "796", nome: "Ilhas Turcas e Caicos" }, { codigo: "798", nome: "Tuvalu" }, { codigo: "548", nome: "Vanuatu" },
+    { codigo: "92", nome: "Ilhas Virgens Britânicas" }, { codigo: "850", nome: "Ilhas Virgens dos Estados Unidos" },
+    { codigo: "887", nome: "Iémen" }
   ]
 };
 

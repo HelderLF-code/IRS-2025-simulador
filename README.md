@@ -419,6 +419,24 @@ regenerar o `simulador-irs.html`.
 - Estimativa no ecrã e carta ao cliente estruturadas como a Demonstração de Liquidação de
   IRS da AT (Rendimento Coletável → Coleta → Coleta Líquida → Retenções/Pagamentos →
   Resultado), simplificada, com valores formatados com separador de milhares (100.000,00).
+  A estimativa no ecrã (`index.html`, `#resultado`) mostra ainda um painel de referência
+  interna com a estrutura e numeração completas das 25 linhas da Demonstração de
+  Liquidação (ver nota de código em `renderizarDemonstracaoLiquidacao`) — não se destina ao
+  cliente, só para conferir a estimativa linha a linha contra uma liquidação real.
+- **Carta ao cliente em papel timbrado da RFF** (Rogério Fernandes Ferreira &amp; Associados):
+  logótipo embutido em base64 (`assets/rff-logo.png`, incluído também em `src/letter.js`),
+  paleta e tipografia de carta de escritório de advogados (sem caixas cinzentas género
+  aplicação web), estrutura de carta formal (assunto, corpo, despedida, assinatura do
+  escritório) e um rodapé legal próprio, em vez do aviso genérico anterior. As notas
+  explicativas de cada regime foram encurtadas para o essencial (uma frase, sem repetir
+  "simplificação:" a cada linha) — o detalhe técnico completo com todas as simplificações
+  fica apenas no painel de referência interna, não na carta. Nova secção "Rendimentos de
+  jurisdições com regime fiscal privilegiado": cruza o código de país de cada linha do
+  Anexo J com a lista da Portaria n.º 150/2004 (parâmetro
+  `paraisosFiscaisPortaria150_2004`, confirmada em vigor a 2025-09-06) e discrimina, por
+  país, os rendimentos do estrangeiro daí provenientes — informativo, sem efeito de
+  cálculo além do já refletido pelas taxas agravadas existentes. Seleção de idioma da
+  carta (inglês/francês) ainda por implementar.
 - **Importação de XML**: permite carregar uma declaração já exportada do Portal das
   Finanças e continuar a trabalhar a partir dela, em vez de começar sempre em branco.
   Testado com round-trip perfeito (importar e voltar a exportar sem alterar nada dá
