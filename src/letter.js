@@ -113,6 +113,7 @@ const L = {
     notaCreditoImposto: "Os rendimentos do estrangeiro não isentos dão direito a um crédito de imposto por dupla tributação jurídica internacional (art.º 81.º do CIRS), refletido mais abaixo.",
     notaIsencaoProgressividade: taxa => `Os rendimentos do estrangeiro isentos (regime de residente não habitual ou de incentivo fiscal à investigação científica e inovação) não entram na coleta, mas elevam a taxa aplicada ao restante rendimento para ${taxa}% (isenção com progressividade, art.º 81.º, CIRS).`,
     notaIficiNacional: taxa => `O rendimento qualificado do incentivo fiscal à investigação científica e inovação é tributado à parte, à taxa especial de ${taxa}% (art.º 58.º-A do EBF).`,
+    notaRnhNacional: taxa => `O rendimento das atividades de elevado valor acrescentado, no âmbito do regime do residente não habitual, é tributado à parte, à taxa especial de ${taxa}% (art.º 72.º do CIRS, regime transitório).`,
     hOutrosElementos: "Outros elementos registados",
     introOutrosElementos: "Os valores seguintes constam dos elementos recebidos mas ainda não têm reflexo nesta estimativa:",
     hParaisos: "Rendimentos de jurisdições com regime fiscal privilegiado",
@@ -131,6 +132,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Coleta especial (Categoria E, estrangeiro)",
     rowColetaEspecialGEstrangeiro: "Coleta especial (Categoria G, estrangeiro)",
     rowColetaEspecialIfici: "Coleta especial (incentivo fiscal à investigação científica e inovação)",
+    rowColetaEspecialRnh: "Coleta especial (residente não habitual, atividades de elevado valor acrescentado)",
     rowCreditoImposto: "Crédito de imposto por dupla tributação internacional",
     rowColetaLiquida: "Coleta líquida",
     hPagamentos: "Pagamentos já efetuados",
@@ -188,6 +190,7 @@ const L = {
     notaCreditoImposto: "Non-exempt foreign income gives rise to a tax credit for international juridical double taxation (article 81 of the Personal Income Tax Code), reflected below.",
     notaIsencaoProgressividade: taxa => `Exempt foreign income (under the non-habitual resident regime or the tax incentive for scientific research and innovation) is not included in the tax base, but raises the rate applied to the remaining income to ${taxa}% (exemption with progression, article 81 of the Personal Income Tax Code).`,
     notaIficiNacional: taxa => `Income qualifying under the tax incentive for scientific research and innovation is taxed separately, at the special rate of ${taxa}% (article 58-A of the Tax Benefits Statute).`,
+    notaRnhNacional: taxa => `Income from high value-added activities under the non-habitual resident regime is taxed separately, at the special rate of ${taxa}% (article 72 of the Personal Income Tax Code, transitional regime).`,
     hOutrosElementos: "Other items on file",
     introOutrosElementos: "The following amounts are on file but are not yet reflected in this estimate:",
     hParaisos: "Income from jurisdictions with a privileged tax regime",
@@ -206,6 +209,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Special tax (Category E, foreign-source)",
     rowColetaEspecialGEstrangeiro: "Special tax (Category G, foreign-source)",
     rowColetaEspecialIfici: "Special tax (tax incentive for scientific research and innovation)",
+    rowColetaEspecialRnh: "Special tax (non-habitual resident, high value-added activities)",
     rowCreditoImposto: "Tax credit for international double taxation",
     rowColetaLiquida: "Net tax",
     hPagamentos: "Payments already made",
@@ -263,6 +267,7 @@ const L = {
     notaCreditoImposto: "Les revenus étrangers non exonérés ouvrent droit à un crédit d'impôt pour double imposition juridique internationale (article 81 du Code de l'IRS), reflété ci-dessous.",
     notaIsencaoProgressividade: taxa => `Les revenus étrangers exonérés (régime du résident non habituel ou de l'incitation fiscale à la recherche scientifique et à l'innovation) n'entrent pas dans l'assiette, mais portent le taux appliqué au reste du revenu à ${taxa}% (exonération avec progressivité, article 81 du Code de l'IRS).`,
     notaIficiNacional: taxa => `Le revenu éligible à l'incitation fiscale à la recherche scientifique et à l'innovation est imposé séparément, au taux spécial de ${taxa}% (article 58-A du Statut des avantages fiscaux).`,
+    notaRnhNacional: taxa => `Le revenu des activités à forte valeur ajoutée, dans le cadre du régime du résident non habituel, est imposé séparément, au taux spécial de ${taxa}% (article 72 du Code de l'IRS, régime transitoire).`,
     hOutrosElementos: "Autres éléments enregistrés",
     introOutrosElementos: "Les montants suivants figurent parmi les éléments reçus mais ne sont pas encore reflétés dans cette estimation :",
     hParaisos: "Revenus de juridictions à régime fiscal privilégié",
@@ -281,6 +286,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Impôt spécial (Catégorie E, source étrangère)",
     rowColetaEspecialGEstrangeiro: "Impôt spécial (Catégorie G, source étrangère)",
     rowColetaEspecialIfici: "Impôt spécial (incitation fiscale à la recherche scientifique et à l'innovation)",
+    rowColetaEspecialRnh: "Impôt spécial (résident non habituel, activités à forte valeur ajoutée)",
     rowCreditoImposto: "Crédit d'impôt pour double imposition internationale",
     rowColetaLiquida: "Impôt net",
     hPagamentos: "Paiements déjà effectués",
@@ -604,6 +610,8 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
     (temAnexoJCategoriaE && !isencaoAnexoL.isentoE) || (temAnexoJCategoriaG && !isencaoAnexoL.isentoG);
   const ificiNacional = resultado.ificiNacional || {};
   const temIficiNacional = ificiNacional.coletaEspecial > 0.005;
+  const rnhNacional = resultado.rnhNacional || {};
+  const temRnhNacional = rnhNacional.coletaEspecial > 0.005;
   const rendimentoIsentoEstrangeiro = resultado.rendimentoIsentoEstrangeiro || {};
   const temRendimentoIsentoEstrangeiro = rendimentoIsentoEstrangeiro.total > 0.005;
 
@@ -758,6 +766,7 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
   ${temAlgumaCategoriaNaoIsenta ? `<p class="nota">${tx.notaCreditoImposto}</p>` : ""}
   ${temRendimentoIsentoEstrangeiro ? `<p class="nota">${tx.notaIsencaoProgressividade((resultado.taxaMediaProgressividade * 100).toFixed(2))}</p>` : ""}
   ${temIficiNacional ? `<p class="nota">${tx.notaIficiNacional((ificiNacional.taxaEspecial * 100).toFixed(0))}</p>` : ""}
+  ${temRnhNacional ? `<p class="nota">${tx.notaRnhNacional((rnhNacional.taxaEspecial * 100).toFixed(0))}</p>` : ""}
   ${frasesOutros ? `
   <h2>${tx.hOutrosElementos}</h2>
   <p class="nota">${tx.introOutrosElementos}</p>
@@ -784,6 +793,7 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
     ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento && !isencaoAnexoL.isentoE ? L1(tx.rowColetaEspecialEEstrangeiro, anexoJCategoriaE.coletaEspecial) : ""}
     ${anexoJCategoriaG.coletaEspecial > 0.005 && !isencaoAnexoL.isentoG ? L1(tx.rowColetaEspecialGEstrangeiro, anexoJCategoriaG.coletaEspecial) : ""}
     ${temIficiNacional ? L1(tx.rowColetaEspecialIfici, ificiNacional.coletaEspecial) : ""}
+    ${temRnhNacional ? L1(tx.rowColetaEspecialRnh, rnhNacional.coletaEspecial) : ""}
     ${temCreditoImposto ? L1(tx.rowCreditoImposto, -creditoImposto.totalCredito) : ""}
     ${L1(tx.rowColetaLiquida, resultado.coletaLiquida, { destaque: true })}
   </table>

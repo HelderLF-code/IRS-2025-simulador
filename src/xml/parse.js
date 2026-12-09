@@ -1157,17 +1157,22 @@ function parseQuadro05AnexoL(q05) {
 }
 
 // Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Ver nota em build.js sobre a
-// codificação das escolhas exclusivas (tag = "AnexoLq0XB" + número do campo escolhido,
-// valor = esse mesmo número).
+// codificação das escolhas exclusivas: tag fixa por par de campos (número mais baixo do
+// par), valor = número do campo efetivamente escolhido — por isso lê-se o VALOR da tag, não
+// se infere a escolha a partir de qual tag está presente.
+function numeroOuUndefined(valor) {
+  return valor !== undefined && valor !== "" ? Number(valor) : undefined;
+}
+
 function parseQuadro06AnexoL(q06) {
   if (!temConteudo(q06)) return undefined;
-  const opcaoCatA = texto(q06, "AnexoLq06B01") !== undefined ? 1 : texto(q06, "AnexoLq06B02") !== undefined ? 2 : undefined;
-  const opcaoCatB = texto(q06, "AnexoLq06B03") !== undefined ? 3 : texto(q06, "AnexoLq06B04") !== undefined ? 4 : undefined;
+  const opcaoCatA = numeroOuUndefined(texto(q06, "AnexoLq06B01"));
+  const opcaoCatB = numeroOuUndefined(texto(q06, "AnexoLq06B03"));
   const tornouResidenteAte202003 = texto(q06, "AnexoLq06B07") !== undefined ? texto(q06, "AnexoLq06B07") === "S" : undefined;
   const optaNovoRegime = texto(q06, "AnexoLq06B09") !== undefined ? texto(q06, "AnexoLq06B09") === "S" : undefined;
-  const opcaoRendimentosQ5B = texto(q06, "AnexoLq06B11") !== undefined ? 11 : texto(q06, "AnexoLq06B12") !== undefined ? 12 : undefined;
-  const metodoQ6C1 = texto(q06, "AnexoLq06B05") !== undefined ? 5 : texto(q06, "AnexoLq06B06") !== undefined ? 6 : undefined;
-  const metodoQ6C2 = texto(q06, "AnexoLq06B13") !== undefined ? 13 : texto(q06, "AnexoLq06B14") !== undefined ? 14 : undefined;
+  const opcaoRendimentosQ5B = numeroOuUndefined(texto(q06, "AnexoLq06B11"));
+  const metodoQ6C1 = numeroOuUndefined(texto(q06, "AnexoLq06B05"));
+  const metodoQ6C2 = numeroOuUndefined(texto(q06, "AnexoLq06B13"));
   if (opcaoCatA === undefined && opcaoCatB === undefined && tornouResidenteAte202003 === undefined &&
     optaNovoRegime === undefined && opcaoRendimentosQ5B === undefined && metodoQ6C1 === undefined && metodoQ6C2 === undefined) {
     return undefined;
@@ -1177,8 +1182,8 @@ function parseQuadro06AnexoL(q06) {
 
 function parseQuadro07AnexoL(q07) {
   if (!temConteudo(q07)) return undefined;
-  const opcaoCatA = texto(q07, "AnexoLq07B01") !== undefined ? 1 : texto(q07, "AnexoLq07B02") !== undefined ? 2 : undefined;
-  const opcaoCatB = texto(q07, "AnexoLq07B03") !== undefined ? 3 : texto(q07, "AnexoLq07B04") !== undefined ? 4 : undefined;
+  const opcaoCatA = numeroOuUndefined(texto(q07, "AnexoLq07B01"));
+  const opcaoCatB = numeroOuUndefined(texto(q07, "AnexoLq07B03"));
   if (opcaoCatA === undefined && opcaoCatB === undefined) return undefined;
   return { opcaoCatA, opcaoCatB };
 }

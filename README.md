@@ -303,19 +303,27 @@ regenerar o `simulador-irs.html`.
   para os anos até 2019/regime transitório — Q6C1 — e para 2020 em diante — Q6C2) e Quadro 7
   (as mesmas opções de autónoma/englobamento, mas para o regime do incentivo fiscal à
   investigação científica e inovação). As escolhas exclusivas (tributação autónoma vs.
-  englobamento; método de isenção vs. crédito de imposto) são exportadas como um único
-  campo cuja própria tag inclui o número do campo escolhido (ex: campo 01 marcado → tag
-  "AnexoLq06B01" com o valor "1"), ficando o campo da opção não escolhida simplesmente
-  ausente — confirmado contra um exemplo real para vários desses campos; os restantes da
-  mesma família seguem o mesmo padrão por simetria direta, mas não foram vistos preenchidos
-  no exemplo. Nomes de campo confirmados contra um exemplo real. Campo calc-only
+  englobamento; método de isenção vs. crédito de imposto) partilham, cada par, uma única tag
+  fixa — a do campo de número mais baixo do par — cujo conteúdo é o número do campo
+  efetivamente escolhido (ex: Categoria B, campos 03/04: a tag é sempre "AnexoLq06B03", com
+  valor "3" se autónoma ou "4" se englobamento); **correção**: a versão anterior desta nota
+  assumia que a própria tag variava com o campo escolhido (ex: campo 02 → tag "AnexoLq06B02")
+  — hipótese refutada ao confrontar um exemplo real de declaração conjunta em que os dois
+  titulares escolheram opções diferentes do mesmo par e a tag exportada foi a mesma nos dois
+  casos, só o valor mudou; o erro afetava tanto a exportação como a importação (que inferia
+  a escolha de qual tag estava presente, em vez de ler o valor dentro dela), impedindo
+  importar corretamente a opção pela tributação autónoma sempre que não fosse a de número
+  mais baixo do par. Nomes de campo confirmados contra um exemplo real. Campo calc-only
   `alTitularCalc` (A/B, não exportado, à imagem de `ajTitularCalc` do Anexo J) indica a quem
   este anexo pertence para efeitos de cruzamento com o Anexo J. Cálculo: (1) IFICI — taxa
   especial de 20% (art.º 58.º-A, n.º 2, do EBF) sobre o rendimento líquido aproximado das
   Categorias A/B nacionais já cruzadas no Quadro 4A/4B (a mesma proporção líquido/bruto do
   titular, em Categoria A, ou da atividade modelada no Anexo B, em Categoria B — só há uma
   por declaração nesta aplicação), com opção pelo englobamento no Quadro 7; exclui-se do
-  rendimento global a parte não englobada. (2) Isenção com progressividade dos rendimentos
+  rendimento global a parte não englobada. (1-RNH) Mesmo cálculo, mas para o regime
+  transitório do RNH (ver nota de correção abaixo), com a taxa de 20% do art.º 72.º, n.º 10,
+  CIRS (redação em vigor até 2019-10-01) e a opção pelo englobamento no Quadro 6A, em vez do
+  Quadro 7 do IFICI. (2) Isenção com progressividade dos rendimentos
   do estrangeiro (Anexo J) do titular correspondente — o rendimento isento não entra na
   coleta, mas conta para a taxa aplicada ao resto do rendimento coletável, por uma
   aproximação pela taxa média (técnica "exemption with progression" da OCDE, não a fórmula
@@ -330,13 +338,29 @@ regenerar o `simulador-irs.html`.
   titular correspondente como isento. Em ambos os casos, a Categoria A/H isenta é excluída
   da fusão com a Categoria A nacional desse titular (deixa de passar pelo 5.º parâmetro de
   `processarCategoriaA`) e as restantes categorias isentas ficam fora do englobamento, da
-  coleta especial e do crédito de imposto. Confirmou-se por pesquisa datada que a taxa fixa
-  de 20% para atividades de elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) e o
-  "novo regime do n.º 12 do art.º 72.º" (pensões RNH desde 2020, Quadro 6B) estão ambos
-  "(Revogado.)" na redação em vigor para 2025 — sem efeito de cálculo a implementar para
-  esses dois casos. Ficam fora do cálculo: Quadros 4C/4D (contabilidade organizada/
-  rendimentos imputados — sem Anexo C/D nesta aplicação), Quadro 6C (eliminação da dupla
-  tributação por convenção) e o Quadro 6B acima referido.
+  coleta especial e do crédito de imposto. **Correção (regime transitório do RNH):** uma
+  pesquisa datada anterior tinha confirmado que a taxa fixa de 20% para atividades de
+  elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) está "(Revogado.)" na redação
+  atual/em vigor desde 2024-01-01 — mas essa redação só se aplica a quem se inscreveu como
+  RNH depois de 2020-03-31 ou que, estando abrangido pelo regime antigo, tenha optado pelo
+  novo; o art.º 329.º, n.º 2, da Lei n.º 2/2020 preserva a redação anterior (em vigor até
+  2019-10-01, que previa a taxa de 20%) para quem já estivesse inscrito como RNH a essa
+  data, durante todo o período dos 10 anos do regime — confirmado por pesquisa datada do
+  art.º 72.º a 2019-06-01 e pela disposição transitória da Lei n.º 2/2020, e validado contra
+  uma nota de liquidação real de 2025 em que a AT aplicou exatamente esta taxa a um RNH com
+  rendimentos de Categoria B de elevado valor acrescentado. Implementado em
+  `processarAnexoLRNHNacional` (paralelo a `processarAnexoLIFICINacional`), com a mesma
+  taxa de 20% (`taxaRNHCategoriaAB`) sobre o Quadro 4, mas usando a opção autónoma/
+  englobamento do Quadro 6A (em vez do Quadro 7 do IFICI) e sem exigir confirmação adicional
+  da elegibilidade transitória (Quadro 6B, campos 07/09) — num exemplo real esses campos não
+  constavam do XML exportado apesar de a taxa de 20% estar claramente a ser aplicada pela
+  AT, pelo que se segue a mesma filosofia da isenção do estrangeiro acima: confia-se na
+  opção do Quadro 6A como prova suficiente de elegibilidade, só desconsiderando quando o
+  campo 09 (opta pelo novo regime) estiver explicitamente assinalado. O "novo regime do
+  n.º 12 do art.º 72.º" (pensões RNH desde 2020, Quadro 6B) continua "(Revogado.)" na
+  redação em vigor para 2025 — sem efeito de cálculo a implementar. Ficam fora do cálculo:
+  Quadros 4C/4D (contabilidade organizada/rendimentos imputados — sem Anexo C/D nesta
+  aplicação) e Quadro 6C (eliminação da dupla tributação por convenção).
 - Cálculo: Categoria A/H (dedução específica — maior valor entre 8,54×IAS, art.º 25.º,
   n.º 1, al. a) e n.º 2, do CIRS, e as contribuições obrigatórias efetivamente descontadas
   — aplicada **por titular** (sujeito passivo A, B e cada dependente com rendimento próprio

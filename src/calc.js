@@ -1105,6 +1105,52 @@
     };
   }
 
+  // Anexo L — RNH, regime transitório (art.º 72.º, n.º 10, CIRS, na redação em vigor até
+  // 2019-10-01): taxa especial de 20% sobre o rendimento líquido das Categorias A e B
+  // auferido em atividades de elevado valor acrescentado, com opção pelo englobamento
+  // (Quadro 6A, campos 01-04). Preservado pelo art.º 329.º, n.º 2, da Lei n.º 2/2020 apenas
+  // para sujeitos passivos já inscritos como RNH à data da sua entrada em vigor (2020-03-31)
+  // e que não tenham optado pelo novo regime (Quadro 6B, campo 09) — formalmente também
+  // dependente de o sujeito passivo se ter tornado residente até essa data (campo 07), mas
+  // num exemplo real a opção pela tributação autónoma do Quadro 6A estava preenchida (e a
+  // taxa efetivamente aplicada pela AT) mesmo sem os campos 07/09 presentes no XML
+  // exportado; à semelhança da isenção do estrangeiro em `calcularIsencaoAnexoLEstrangeiro`,
+  // trata-se a escolha do Quadro 6A como prova suficiente de elegibilidade (o Portal das
+  // Finanças não a disponibiliza a quem já esteja sujeito ao regime novo), só desconsiderando
+  // quando o campo 09 estiver explicitamente assinalado. Mesma estrutura de cálculo que
+  // `processarAnexoLIFICINacional` (Quadro 4, em vez do Quadro 7 do IFICI, para a opção
+  // autónoma/englobamento).
+  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros) {
+    const taxa = parametros.taxaRNHCategoriaAB ?? 0.20;
+    const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
+      rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
+    const l = anexoL || {};
+    const q06 = l.quadro06 || {};
+    if (l.regime !== "RNH" || q06.optaNovoRegime === true || !l.quadro04) return vazio;
+
+    const titular = l.titularCalc === "B" ? "B" : "A";
+    const brutoA = (l.quadro04.linhasA || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+    const brutoB = (l.quadro04.linhasB || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+
+    const titularA = categoriaA.porTitular[titular] || { bruto: 0, liquido: 0 };
+    const fatorA = titularA.bruto > 0 ? titularA.liquido / titularA.bruto : 0;
+    const liquidoA = brutoA * fatorA;
+
+    const fatorB = (categoriaB.titular === titular && categoriaB.rendimentoBruto > 0)
+      ? categoriaB.rendimentoTributavel / categoriaB.rendimentoBruto : 0;
+    const liquidoB = brutoB * fatorB;
+
+    const optaEnglobamentoA = q06.opcaoCatA === 2;
+    const optaEnglobamentoB = q06.opcaoCatB === 4;
+
+    return {
+      brutoA, liquidoA, brutoB, liquidoB, optaEnglobamentoA, optaEnglobamentoB,
+      rendimentoExcluidoDoEnglobamento: (optaEnglobamentoA ? 0 : liquidoA) + (optaEnglobamentoB ? 0 : liquidoB),
+      coletaEspecial: (optaEnglobamentoA ? 0 : liquidoA * taxa) + (optaEnglobamentoB ? 0 : liquidoB * taxa),
+      taxaEspecial: taxa
+    };
+  }
+
   // Anexo L — isenção dos rendimentos do estrangeiro (Anexo J) por titular: RNH (art.º 81.º,
   // n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório, aplicado de forma
   // simplificada e incondicional, confiando na elegibilidade declarada pelo utilizador, sem
@@ -1182,6 +1228,7 @@
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
     const ificiNacional = processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros);
+    const rnhNacional = processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros);
 
     // Parcelas do Anexo J que entram no englobamento/coleta especial — 0 quando isentas
     // (RNH/IFICI, Anexo L) em vez de seguirem o percurso normal (crédito de imposto).
@@ -1213,7 +1260,7 @@
     // estar incluída, em bruto, noutra categoria da declaração.
     const rendimentoGlobal = Math.max(0, categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado -
-      exclusaoPropIntelectualH.exclusao - ificiNacional.rendimentoExcluidoDoEnglobamento +
+      exclusaoPropIntelectualH.exclusao - ificiNacional.rendimentoExcluidoDoEnglobamento - rnhNacional.rendimentoExcluidoDoEnglobamento +
       anexoJBEnglobavel + anexoJFEnglobavel + anexoJEEnglobavel + anexoJGEnglobavel);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
@@ -1249,7 +1296,7 @@
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
     const coletaLiquidaAntesCredito = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
-      ificiNacional.coletaEspecial +
+      ificiNacional.coletaEspecial + rnhNacional.coletaEspecial +
       categoriaGMobiliaria.coletaEspecial + anexoJFColetaEspecial + anexoJEColetaEspecial + anexoJGColetaEspecial;
 
     // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional —
@@ -1306,6 +1353,7 @@
       anexoJCategoriaG,
       creditoImposto,
       ificiNacional,
+      rnhNacional,
       isencaoAnexoL,
       rendimentoIsentoEstrangeiro: {
         AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
@@ -1355,6 +1403,7 @@
     calcularIsencaoComProgressividade,
     calcularQuocienteFamiliar,
     processarAnexoLIFICINacional,
+    processarAnexoLRNHNacional,
     calcularIsencaoAnexoLEstrangeiro,
     aplicarEscaloes,
     deducaoPorDependentes,

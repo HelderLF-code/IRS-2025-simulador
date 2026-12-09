@@ -2578,6 +2578,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const anexoJE = resultado.anexoJCategoriaE || {};
     const anexoJG = resultado.anexoJCategoriaG || { obrigatorio: {}, opcional: {}, cripto: {} };
     const ificiNacional = resultado.ificiNacional || {};
+    const rnhNacional = resultado.rnhNacional || {};
     const categoriaE = resultado.categoriaE || {};
     const categoriaGMobiliaria = resultado.categoriaGMobiliaria || {};
     const categoriaA = resultado.categoriaA || {};
@@ -2590,8 +2591,9 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const autonomasAnexoJE = isencaoAnexoL.isentoE ? 0 : (anexoJE.coletaEspecial || 0);
     const autonomasAnexoJG = isencaoAnexoL.isentoG ? 0 : (anexoJG.coletaEspecial || 0);
     const autonomasIFICI = ificiNacional.coletaEspecial || 0;
+    const autonomasRNH = rnhNacional.coletaEspecial || 0;
     const linha17 = autonomasCategoriaE + autonomasPensaoAlimentos + autonomasGMobiliaria +
-      autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI;
+      autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI + autonomasRNH;
 
     const linha1 = resultado.rendimentoLiquido + resultado.deducaoEspecifica;
     const linha6 = resultado.rendimentoLiquido;

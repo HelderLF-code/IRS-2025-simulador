@@ -2831,6 +2831,12 @@ const PARAMETROS_2025 = {
   // Categorias A e B auferido no âmbito da atividade qualificada (Anexo L, Quadro 4A/4B),
   // com opção pelo englobamento (Quadro 7).
   taxaIFICICategoriaAB: 0.20,
+  // Art.º 72.º, n.º 10, CIRS, na redação em vigor até 2019-10-01 (preservada pelo art.º
+  // 329.º, n.º 2, da Lei n.º 2/2020, para RNH já inscritos à data da sua entrada em vigor,
+  // 2020-03-31): taxa especial de 20% sobre o rendimento líquido das Categorias A e B
+  // auferido em atividades de elevado valor acrescentado (Anexo L, Quadro 4A/4B), com opção
+  // pelo englobamento (Quadro 6A).
+  taxaRNHCategoriaAB: 0.20,
   // Coeficientes de desvalorização da moeda a aplicar aos bens e direitos alienados durante
   // o ano de 2025 (Portaria n.º 382/2025/1, de 11 de novembro — art.ºs 47.º do CIRC e 50.º
   // do CIRS). Usados na correção monetária do valor de aquisição de imóveis (Anexo G,
@@ -4139,6 +4145,52 @@ if (typeof module !== "undefined" && module.exports) {
     };
   }
 
+  // Anexo L — RNH, regime transitório (art.º 72.º, n.º 10, CIRS, na redação em vigor até
+  // 2019-10-01): taxa especial de 20% sobre o rendimento líquido das Categorias A e B
+  // auferido em atividades de elevado valor acrescentado, com opção pelo englobamento
+  // (Quadro 6A, campos 01-04). Preservado pelo art.º 329.º, n.º 2, da Lei n.º 2/2020 apenas
+  // para sujeitos passivos já inscritos como RNH à data da sua entrada em vigor (2020-03-31)
+  // e que não tenham optado pelo novo regime (Quadro 6B, campo 09) — formalmente também
+  // dependente de o sujeito passivo se ter tornado residente até essa data (campo 07), mas
+  // num exemplo real a opção pela tributação autónoma do Quadro 6A estava preenchida (e a
+  // taxa efetivamente aplicada pela AT) mesmo sem os campos 07/09 presentes no XML
+  // exportado; à semelhança da isenção do estrangeiro em `calcularIsencaoAnexoLEstrangeiro`,
+  // trata-se a escolha do Quadro 6A como prova suficiente de elegibilidade (o Portal das
+  // Finanças não a disponibiliza a quem já esteja sujeito ao regime novo), só desconsiderando
+  // quando o campo 09 estiver explicitamente assinalado. Mesma estrutura de cálculo que
+  // `processarAnexoLIFICINacional` (Quadro 4, em vez do Quadro 7 do IFICI, para a opção
+  // autónoma/englobamento).
+  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros) {
+    const taxa = parametros.taxaRNHCategoriaAB ?? 0.20;
+    const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
+      rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
+    const l = anexoL || {};
+    const q06 = l.quadro06 || {};
+    if (l.regime !== "RNH" || q06.optaNovoRegime === true || !l.quadro04) return vazio;
+
+    const titular = l.titularCalc === "B" ? "B" : "A";
+    const brutoA = (l.quadro04.linhasA || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+    const brutoB = (l.quadro04.linhasB || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
+
+    const titularA = categoriaA.porTitular[titular] || { bruto: 0, liquido: 0 };
+    const fatorA = titularA.bruto > 0 ? titularA.liquido / titularA.bruto : 0;
+    const liquidoA = brutoA * fatorA;
+
+    const fatorB = (categoriaB.titular === titular && categoriaB.rendimentoBruto > 0)
+      ? categoriaB.rendimentoTributavel / categoriaB.rendimentoBruto : 0;
+    const liquidoB = brutoB * fatorB;
+
+    const optaEnglobamentoA = q06.opcaoCatA === 2;
+    const optaEnglobamentoB = q06.opcaoCatB === 4;
+
+    return {
+      brutoA, liquidoA, brutoB, liquidoB, optaEnglobamentoA, optaEnglobamentoB,
+      rendimentoExcluidoDoEnglobamento: (optaEnglobamentoA ? 0 : liquidoA) + (optaEnglobamentoB ? 0 : liquidoB),
+      coletaEspecial: (optaEnglobamentoA ? 0 : liquidoA * taxa) + (optaEnglobamentoB ? 0 : liquidoB * taxa),
+      taxaEspecial: taxa
+    };
+  }
+
   // Anexo L — isenção dos rendimentos do estrangeiro (Anexo J) por titular: RNH (art.º 81.º,
   // n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório, aplicado de forma
   // simplificada e incondicional, confiando na elegibilidade declarada pelo utilizador, sem
@@ -4216,6 +4268,7 @@ if (typeof module !== "undefined" && module.exports) {
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
     const ificiNacional = processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros);
+    const rnhNacional = processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros);
 
     // Parcelas do Anexo J que entram no englobamento/coleta especial — 0 quando isentas
     // (RNH/IFICI, Anexo L) em vez de seguirem o percurso normal (crédito de imposto).
@@ -4247,7 +4300,7 @@ if (typeof module !== "undefined" && module.exports) {
     // estar incluída, em bruto, noutra categoria da declaração.
     const rendimentoGlobal = Math.max(0, categoriaA.rendimentoLiquido + categoriaB.rendimentoTributavel + categoriaE.rendimentoEnglobado +
       categoriaG.rendimentoTributavel + categoriaGQuadro07.rendimentoTributavel + categoriaGMobiliaria.rendimentoEnglobado -
-      exclusaoPropIntelectualH.exclusao - ificiNacional.rendimentoExcluidoDoEnglobamento +
+      exclusaoPropIntelectualH.exclusao - ificiNacional.rendimentoExcluidoDoEnglobamento - rnhNacional.rendimentoExcluidoDoEnglobamento +
       anexoJBEnglobavel + anexoJFEnglobavel + anexoJEEnglobavel + anexoJGEnglobavel);
     const rendimentoLiquido = rendimentoGlobal; // = Rendimento Coletável (dedução específica já aplicada por titular)
 
@@ -4283,7 +4336,7 @@ if (typeof module !== "undefined" && module.exports) {
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
     const coletaLiquidaAntesCredito = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
-      ificiNacional.coletaEspecial +
+      ificiNacional.coletaEspecial + rnhNacional.coletaEspecial +
       categoriaGMobiliaria.coletaEspecial + anexoJFColetaEspecial + anexoJEColetaEspecial + anexoJGColetaEspecial;
 
     // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional —
@@ -4340,6 +4393,7 @@ if (typeof module !== "undefined" && module.exports) {
       anexoJCategoriaG,
       creditoImposto,
       ificiNacional,
+      rnhNacional,
       isencaoAnexoL,
       rendimentoIsentoEstrangeiro: {
         AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
@@ -4389,6 +4443,7 @@ if (typeof module !== "undefined" && module.exports) {
     calcularIsencaoComProgressividade,
     calcularQuocienteFamiliar,
     processarAnexoLIFICINacional,
+    processarAnexoLRNHNacional,
     calcularIsencaoAnexoLEstrangeiro,
     aplicarEscaloes,
     deducaoPorDependentes,
@@ -6215,30 +6270,26 @@ function temDadosQuadro05AnexoL(q05) {
   return (q05.linhasA && q05.linhasA.length > 0) || (q05.linhasB && q05.linhasB.length > 0);
 }
 
-// Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Escolhas exclusivas (tributação
-// autónoma vs. englobamento, método de isenção vs. crédito de imposto) são exportadas como
-// um único campo cuja tag inclui o número do próprio campo escolhido (ex: campo 01 marcado
-// → "AnexoLq06B01" com o valor "1"; campo 02 marcado → "AnexoLq06B02" com o valor "2"), e o
-// campo da opção não escolhida fica simplesmente ausente — confirmado contra um exemplo
-// real para os campos 01, 03, 05, 07, 11 e 13 do Quadro 6 e para o campo 01 do Quadro 7; os
-// restantes campos da mesma família (02, 04, 06, 08-10, 12, 14 do Quadro 6; 02-04 do Quadro
-// 7) seguem o mesmo padrão por simetria directa, mas não foram vistos preenchidos no
-// exemplo. O Quadro 6B pergunta 1 (campo 07, "tornou-se residente até 31/03/2020?") e
-// pergunta 2 (campo 09, "opta pelo novo regime?") usam, cada uma, uma única tag fixa com
-// valor "S"/"N", tal como outros campos SIM/NÃO do Anexo J.
-function campoTagAnexoL06(n) { return `AnexoLq06B${String(n).padStart(2, "0")}`; }
-function campoTagAnexoL07(n) { return `AnexoLq07B${String(n).padStart(2, "0")}`; }
-
+// Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Cada par de escolhas exclusivas
+// (tributação autónoma vs. englobamento, método de isenção vs. crédito de imposto) partilha
+// uma ÚNICA tag fixa — a do campo de número mais baixo do par — cujo conteúdo é o número do
+// campo efetivamente escolhido (ex.: Categoria B, campos 03/04: a tag é sempre "AnexoLq06B03",
+// com valor "3" se autónoma ou "4" se englobamento). Confirmado contra um exemplo real de
+// declaração conjunta em que os dois titulares escolheram opções diferentes do mesmo par
+// (um "AnexoLq06B03" com valor "3", o outro também "AnexoLq06B03" mas com valor "4" — prova
+// de que a tag não varia com a escolha). O Quadro 6B pergunta 1 (campo 07, "tornou-se
+// residente até 31/03/2020?") e pergunta 2 (campo 09, "opta pelo novo regime?") são campos
+// SIM/NÃO isolados (sem par), com tag fixa própria e valor "S"/"N".
 function buildQuadro06AnexoL(q06) {
   if (!q06) return `<Quadro06/>`;
   let corpo = "";
-  if (q06.opcaoCatA) corpo += el(campoTagAnexoL06(q06.opcaoCatA), q06.opcaoCatA);
-  if (q06.opcaoCatB) corpo += el(campoTagAnexoL06(q06.opcaoCatB), q06.opcaoCatB);
-  if (q06.tornouResidenteAte202003 !== undefined) corpo += el(campoTagAnexoL06(7), q06.tornouResidenteAte202003 ? "S" : "N");
-  if (q06.optaNovoRegime !== undefined) corpo += el(campoTagAnexoL06(9), q06.optaNovoRegime ? "S" : "N");
-  if (q06.opcaoRendimentosQ5B) corpo += el(campoTagAnexoL06(q06.opcaoRendimentosQ5B), q06.opcaoRendimentosQ5B);
-  if (q06.metodoQ6C1) corpo += el(campoTagAnexoL06(q06.metodoQ6C1), q06.metodoQ6C1);
-  if (q06.metodoQ6C2) corpo += el(campoTagAnexoL06(q06.metodoQ6C2), q06.metodoQ6C2);
+  if (q06.opcaoCatA) corpo += el("AnexoLq06B01", q06.opcaoCatA);
+  if (q06.opcaoCatB) corpo += el("AnexoLq06B03", q06.opcaoCatB);
+  if (q06.tornouResidenteAte202003 !== undefined) corpo += el("AnexoLq06B07", q06.tornouResidenteAte202003 ? "S" : "N");
+  if (q06.optaNovoRegime !== undefined) corpo += el("AnexoLq06B09", q06.optaNovoRegime ? "S" : "N");
+  if (q06.opcaoRendimentosQ5B) corpo += el("AnexoLq06B11", q06.opcaoRendimentosQ5B);
+  if (q06.metodoQ6C1) corpo += el("AnexoLq06B05", q06.metodoQ6C1);
+  if (q06.metodoQ6C2) corpo += el("AnexoLq06B13", q06.metodoQ6C2);
   return `<Quadro06>${corpo}</Quadro06>`;
 }
 
@@ -6252,8 +6303,8 @@ function temDadosQuadro06AnexoL(q06) {
 function buildQuadro07AnexoL(q07) {
   if (!q07) return `<Quadro07/>`;
   let corpo = "";
-  if (q07.opcaoCatA) corpo += el(campoTagAnexoL07(q07.opcaoCatA), q07.opcaoCatA);
-  if (q07.opcaoCatB) corpo += el(campoTagAnexoL07(q07.opcaoCatB), q07.opcaoCatB);
+  if (q07.opcaoCatA) corpo += el("AnexoLq07B01", q07.opcaoCatA);
+  if (q07.opcaoCatB) corpo += el("AnexoLq07B03", q07.opcaoCatB);
   return `<Quadro07>${corpo}</Quadro07>`;
 }
 
@@ -7503,17 +7554,22 @@ function parseQuadro05AnexoL(q05) {
 }
 
 // Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Ver nota em build.js sobre a
-// codificação das escolhas exclusivas (tag = "AnexoLq0XB" + número do campo escolhido,
-// valor = esse mesmo número).
+// codificação das escolhas exclusivas: tag fixa por par de campos (número mais baixo do
+// par), valor = número do campo efetivamente escolhido — por isso lê-se o VALOR da tag, não
+// se infere a escolha a partir de qual tag está presente.
+function numeroOuUndefined(valor) {
+  return valor !== undefined && valor !== "" ? Number(valor) : undefined;
+}
+
 function parseQuadro06AnexoL(q06) {
   if (!temConteudo(q06)) return undefined;
-  const opcaoCatA = texto(q06, "AnexoLq06B01") !== undefined ? 1 : texto(q06, "AnexoLq06B02") !== undefined ? 2 : undefined;
-  const opcaoCatB = texto(q06, "AnexoLq06B03") !== undefined ? 3 : texto(q06, "AnexoLq06B04") !== undefined ? 4 : undefined;
+  const opcaoCatA = numeroOuUndefined(texto(q06, "AnexoLq06B01"));
+  const opcaoCatB = numeroOuUndefined(texto(q06, "AnexoLq06B03"));
   const tornouResidenteAte202003 = texto(q06, "AnexoLq06B07") !== undefined ? texto(q06, "AnexoLq06B07") === "S" : undefined;
   const optaNovoRegime = texto(q06, "AnexoLq06B09") !== undefined ? texto(q06, "AnexoLq06B09") === "S" : undefined;
-  const opcaoRendimentosQ5B = texto(q06, "AnexoLq06B11") !== undefined ? 11 : texto(q06, "AnexoLq06B12") !== undefined ? 12 : undefined;
-  const metodoQ6C1 = texto(q06, "AnexoLq06B05") !== undefined ? 5 : texto(q06, "AnexoLq06B06") !== undefined ? 6 : undefined;
-  const metodoQ6C2 = texto(q06, "AnexoLq06B13") !== undefined ? 13 : texto(q06, "AnexoLq06B14") !== undefined ? 14 : undefined;
+  const opcaoRendimentosQ5B = numeroOuUndefined(texto(q06, "AnexoLq06B11"));
+  const metodoQ6C1 = numeroOuUndefined(texto(q06, "AnexoLq06B05"));
+  const metodoQ6C2 = numeroOuUndefined(texto(q06, "AnexoLq06B13"));
   if (opcaoCatA === undefined && opcaoCatB === undefined && tornouResidenteAte202003 === undefined &&
     optaNovoRegime === undefined && opcaoRendimentosQ5B === undefined && metodoQ6C1 === undefined && metodoQ6C2 === undefined) {
     return undefined;
@@ -7523,8 +7579,8 @@ function parseQuadro06AnexoL(q06) {
 
 function parseQuadro07AnexoL(q07) {
   if (!temConteudo(q07)) return undefined;
-  const opcaoCatA = texto(q07, "AnexoLq07B01") !== undefined ? 1 : texto(q07, "AnexoLq07B02") !== undefined ? 2 : undefined;
-  const opcaoCatB = texto(q07, "AnexoLq07B03") !== undefined ? 3 : texto(q07, "AnexoLq07B04") !== undefined ? 4 : undefined;
+  const opcaoCatA = numeroOuUndefined(texto(q07, "AnexoLq07B01"));
+  const opcaoCatB = numeroOuUndefined(texto(q07, "AnexoLq07B03"));
   if (opcaoCatA === undefined && opcaoCatB === undefined) return undefined;
   return { opcaoCatA, opcaoCatB };
 }
@@ -7741,6 +7797,7 @@ const L = {
     notaCreditoImposto: "Os rendimentos do estrangeiro não isentos dão direito a um crédito de imposto por dupla tributação jurídica internacional (art.º 81.º do CIRS), refletido mais abaixo.",
     notaIsencaoProgressividade: taxa => `Os rendimentos do estrangeiro isentos (regime de residente não habitual ou de incentivo fiscal à investigação científica e inovação) não entram na coleta, mas elevam a taxa aplicada ao restante rendimento para ${taxa}% (isenção com progressividade, art.º 81.º, CIRS).`,
     notaIficiNacional: taxa => `O rendimento qualificado do incentivo fiscal à investigação científica e inovação é tributado à parte, à taxa especial de ${taxa}% (art.º 58.º-A do EBF).`,
+    notaRnhNacional: taxa => `O rendimento das atividades de elevado valor acrescentado, no âmbito do regime do residente não habitual, é tributado à parte, à taxa especial de ${taxa}% (art.º 72.º do CIRS, regime transitório).`,
     hOutrosElementos: "Outros elementos registados",
     introOutrosElementos: "Os valores seguintes constam dos elementos recebidos mas ainda não têm reflexo nesta estimativa:",
     hParaisos: "Rendimentos de jurisdições com regime fiscal privilegiado",
@@ -7759,6 +7816,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Coleta especial (Categoria E, estrangeiro)",
     rowColetaEspecialGEstrangeiro: "Coleta especial (Categoria G, estrangeiro)",
     rowColetaEspecialIfici: "Coleta especial (incentivo fiscal à investigação científica e inovação)",
+    rowColetaEspecialRnh: "Coleta especial (residente não habitual, atividades de elevado valor acrescentado)",
     rowCreditoImposto: "Crédito de imposto por dupla tributação internacional",
     rowColetaLiquida: "Coleta líquida",
     hPagamentos: "Pagamentos já efetuados",
@@ -7816,6 +7874,7 @@ const L = {
     notaCreditoImposto: "Non-exempt foreign income gives rise to a tax credit for international juridical double taxation (article 81 of the Personal Income Tax Code), reflected below.",
     notaIsencaoProgressividade: taxa => `Exempt foreign income (under the non-habitual resident regime or the tax incentive for scientific research and innovation) is not included in the tax base, but raises the rate applied to the remaining income to ${taxa}% (exemption with progression, article 81 of the Personal Income Tax Code).`,
     notaIficiNacional: taxa => `Income qualifying under the tax incentive for scientific research and innovation is taxed separately, at the special rate of ${taxa}% (article 58-A of the Tax Benefits Statute).`,
+    notaRnhNacional: taxa => `Income from high value-added activities under the non-habitual resident regime is taxed separately, at the special rate of ${taxa}% (article 72 of the Personal Income Tax Code, transitional regime).`,
     hOutrosElementos: "Other items on file",
     introOutrosElementos: "The following amounts are on file but are not yet reflected in this estimate:",
     hParaisos: "Income from jurisdictions with a privileged tax regime",
@@ -7834,6 +7893,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Special tax (Category E, foreign-source)",
     rowColetaEspecialGEstrangeiro: "Special tax (Category G, foreign-source)",
     rowColetaEspecialIfici: "Special tax (tax incentive for scientific research and innovation)",
+    rowColetaEspecialRnh: "Special tax (non-habitual resident, high value-added activities)",
     rowCreditoImposto: "Tax credit for international double taxation",
     rowColetaLiquida: "Net tax",
     hPagamentos: "Payments already made",
@@ -7891,6 +7951,7 @@ const L = {
     notaCreditoImposto: "Les revenus étrangers non exonérés ouvrent droit à un crédit d'impôt pour double imposition juridique internationale (article 81 du Code de l'IRS), reflété ci-dessous.",
     notaIsencaoProgressividade: taxa => `Les revenus étrangers exonérés (régime du résident non habituel ou de l'incitation fiscale à la recherche scientifique et à l'innovation) n'entrent pas dans l'assiette, mais portent le taux appliqué au reste du revenu à ${taxa}% (exonération avec progressivité, article 81 du Code de l'IRS).`,
     notaIficiNacional: taxa => `Le revenu éligible à l'incitation fiscale à la recherche scientifique et à l'innovation est imposé séparément, au taux spécial de ${taxa}% (article 58-A du Statut des avantages fiscaux).`,
+    notaRnhNacional: taxa => `Le revenu des activités à forte valeur ajoutée, dans le cadre du régime du résident non habituel, est imposé séparément, au taux spécial de ${taxa}% (article 72 du Code de l'IRS, régime transitoire).`,
     hOutrosElementos: "Autres éléments enregistrés",
     introOutrosElementos: "Les montants suivants figurent parmi les éléments reçus mais ne sont pas encore reflétés dans cette estimation :",
     hParaisos: "Revenus de juridictions à régime fiscal privilégié",
@@ -7909,6 +7970,7 @@ const L = {
     rowColetaEspecialEEstrangeiro: "Impôt spécial (Catégorie E, source étrangère)",
     rowColetaEspecialGEstrangeiro: "Impôt spécial (Catégorie G, source étrangère)",
     rowColetaEspecialIfici: "Impôt spécial (incitation fiscale à la recherche scientifique et à l'innovation)",
+    rowColetaEspecialRnh: "Impôt spécial (résident non habituel, activités à forte valeur ajoutée)",
     rowCreditoImposto: "Crédit d'impôt pour double imposition internationale",
     rowColetaLiquida: "Impôt net",
     hPagamentos: "Paiements déjà effectués",
@@ -8232,6 +8294,8 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
     (temAnexoJCategoriaE && !isencaoAnexoL.isentoE) || (temAnexoJCategoriaG && !isencaoAnexoL.isentoG);
   const ificiNacional = resultado.ificiNacional || {};
   const temIficiNacional = ificiNacional.coletaEspecial > 0.005;
+  const rnhNacional = resultado.rnhNacional || {};
+  const temRnhNacional = rnhNacional.coletaEspecial > 0.005;
   const rendimentoIsentoEstrangeiro = resultado.rendimentoIsentoEstrangeiro || {};
   const temRendimentoIsentoEstrangeiro = rendimentoIsentoEstrangeiro.total > 0.005;
 
@@ -8386,6 +8450,7 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
   ${temAlgumaCategoriaNaoIsenta ? `<p class="nota">${tx.notaCreditoImposto}</p>` : ""}
   ${temRendimentoIsentoEstrangeiro ? `<p class="nota">${tx.notaIsencaoProgressividade((resultado.taxaMediaProgressividade * 100).toFixed(2))}</p>` : ""}
   ${temIficiNacional ? `<p class="nota">${tx.notaIficiNacional((ificiNacional.taxaEspecial * 100).toFixed(0))}</p>` : ""}
+  ${temRnhNacional ? `<p class="nota">${tx.notaRnhNacional((rnhNacional.taxaEspecial * 100).toFixed(0))}</p>` : ""}
   ${frasesOutros ? `
   <h2>${tx.hOutrosElementos}</h2>
   <p class="nota">${tx.introOutrosElementos}</p>
@@ -8412,6 +8477,7 @@ function gerarCartaHTML({ agregado, resultado, notas, parametros, dataGeracao, i
     ${temAnexoJCategoriaE && !anexoJCategoriaE.optaEnglobamento && !isencaoAnexoL.isentoE ? L1(tx.rowColetaEspecialEEstrangeiro, anexoJCategoriaE.coletaEspecial) : ""}
     ${anexoJCategoriaG.coletaEspecial > 0.005 && !isencaoAnexoL.isentoG ? L1(tx.rowColetaEspecialGEstrangeiro, anexoJCategoriaG.coletaEspecial) : ""}
     ${temIficiNacional ? L1(tx.rowColetaEspecialIfici, ificiNacional.coletaEspecial) : ""}
+    ${temRnhNacional ? L1(tx.rowColetaEspecialRnh, rnhNacional.coletaEspecial) : ""}
     ${temCreditoImposto ? L1(tx.rowCreditoImposto, -creditoImposto.totalCredito) : ""}
     ${L1(tx.rowColetaLiquida, resultado.coletaLiquida, { destaque: true })}
   </table>
@@ -8488,6 +8554,7 @@ if (typeof module !== "undefined" && module.exports) {
     const anexoJE = resultado.anexoJCategoriaE || {};
     const anexoJG = resultado.anexoJCategoriaG || { obrigatorio: {}, opcional: {}, cripto: {} };
     const ificiNacional = resultado.ificiNacional || {};
+    const rnhNacional = resultado.rnhNacional || {};
     const categoriaE = resultado.categoriaE || {};
     const categoriaGMobiliaria = resultado.categoriaGMobiliaria || {};
     const categoriaA = resultado.categoriaA || {};
@@ -8500,8 +8567,9 @@ if (typeof module !== "undefined" && module.exports) {
     const autonomasAnexoJE = isencaoAnexoL.isentoE ? 0 : (anexoJE.coletaEspecial || 0);
     const autonomasAnexoJG = isencaoAnexoL.isentoG ? 0 : (anexoJG.coletaEspecial || 0);
     const autonomasIFICI = ificiNacional.coletaEspecial || 0;
+    const autonomasRNH = rnhNacional.coletaEspecial || 0;
     const linha17 = autonomasCategoriaE + autonomasPensaoAlimentos + autonomasGMobiliaria +
-      autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI;
+      autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI + autonomasRNH;
 
     const linha1 = resultado.rendimentoLiquido + resultado.deducaoEspecifica;
     const linha6 = resultado.rendimentoLiquido;

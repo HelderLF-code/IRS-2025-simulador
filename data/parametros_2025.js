@@ -291,6 +291,12 @@ const PARAMETROS_2025 = {
   // Categorias A e B auferido no âmbito da atividade qualificada (Anexo L, Quadro 4A/4B),
   // com opção pelo englobamento (Quadro 7).
   taxaIFICICategoriaAB: 0.20,
+  // Art.º 72.º, n.º 10, CIRS, na redação em vigor até 2019-10-01 (preservada pelo art.º
+  // 329.º, n.º 2, da Lei n.º 2/2020, para RNH já inscritos à data da sua entrada em vigor,
+  // 2020-03-31): taxa especial de 20% sobre o rendimento líquido das Categorias A e B
+  // auferido em atividades de elevado valor acrescentado (Anexo L, Quadro 4A/4B), com opção
+  // pelo englobamento (Quadro 6A).
+  taxaRNHCategoriaAB: 0.20,
   // Coeficientes de desvalorização da moeda a aplicar aos bens e direitos alienados durante
   // o ano de 2025 (Portaria n.º 382/2025/1, de 11 de novembro — art.ºs 47.º do CIRC e 50.º
   // do CIRS). Usados na correção monetária do valor de aquisição de imóveis (Anexo G,

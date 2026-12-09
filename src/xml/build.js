@@ -1808,30 +1808,26 @@ function temDadosQuadro05AnexoL(q05) {
   return (q05.linhasA && q05.linhasA.length > 0) || (q05.linhasB && q05.linhasB.length > 0);
 }
 
-// Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Escolhas exclusivas (tributação
-// autónoma vs. englobamento, método de isenção vs. crédito de imposto) são exportadas como
-// um único campo cuja tag inclui o número do próprio campo escolhido (ex: campo 01 marcado
-// → "AnexoLq06B01" com o valor "1"; campo 02 marcado → "AnexoLq06B02" com o valor "2"), e o
-// campo da opção não escolhida fica simplesmente ausente — confirmado contra um exemplo
-// real para os campos 01, 03, 05, 07, 11 e 13 do Quadro 6 e para o campo 01 do Quadro 7; os
-// restantes campos da mesma família (02, 04, 06, 08-10, 12, 14 do Quadro 6; 02-04 do Quadro
-// 7) seguem o mesmo padrão por simetria directa, mas não foram vistos preenchidos no
-// exemplo. O Quadro 6B pergunta 1 (campo 07, "tornou-se residente até 31/03/2020?") e
-// pergunta 2 (campo 09, "opta pelo novo regime?") usam, cada uma, uma única tag fixa com
-// valor "S"/"N", tal como outros campos SIM/NÃO do Anexo J.
-function campoTagAnexoL06(n) { return `AnexoLq06B${String(n).padStart(2, "0")}`; }
-function campoTagAnexoL07(n) { return `AnexoLq07B${String(n).padStart(2, "0")}`; }
-
+// Anexo L, Quadros 6 e 7 (opções por regimes de tributação). Cada par de escolhas exclusivas
+// (tributação autónoma vs. englobamento, método de isenção vs. crédito de imposto) partilha
+// uma ÚNICA tag fixa — a do campo de número mais baixo do par — cujo conteúdo é o número do
+// campo efetivamente escolhido (ex.: Categoria B, campos 03/04: a tag é sempre "AnexoLq06B03",
+// com valor "3" se autónoma ou "4" se englobamento). Confirmado contra um exemplo real de
+// declaração conjunta em que os dois titulares escolheram opções diferentes do mesmo par
+// (um "AnexoLq06B03" com valor "3", o outro também "AnexoLq06B03" mas com valor "4" — prova
+// de que a tag não varia com a escolha). O Quadro 6B pergunta 1 (campo 07, "tornou-se
+// residente até 31/03/2020?") e pergunta 2 (campo 09, "opta pelo novo regime?") são campos
+// SIM/NÃO isolados (sem par), com tag fixa própria e valor "S"/"N".
 function buildQuadro06AnexoL(q06) {
   if (!q06) return `<Quadro06/>`;
   let corpo = "";
-  if (q06.opcaoCatA) corpo += el(campoTagAnexoL06(q06.opcaoCatA), q06.opcaoCatA);
-  if (q06.opcaoCatB) corpo += el(campoTagAnexoL06(q06.opcaoCatB), q06.opcaoCatB);
-  if (q06.tornouResidenteAte202003 !== undefined) corpo += el(campoTagAnexoL06(7), q06.tornouResidenteAte202003 ? "S" : "N");
-  if (q06.optaNovoRegime !== undefined) corpo += el(campoTagAnexoL06(9), q06.optaNovoRegime ? "S" : "N");
-  if (q06.opcaoRendimentosQ5B) corpo += el(campoTagAnexoL06(q06.opcaoRendimentosQ5B), q06.opcaoRendimentosQ5B);
-  if (q06.metodoQ6C1) corpo += el(campoTagAnexoL06(q06.metodoQ6C1), q06.metodoQ6C1);
-  if (q06.metodoQ6C2) corpo += el(campoTagAnexoL06(q06.metodoQ6C2), q06.metodoQ6C2);
+  if (q06.opcaoCatA) corpo += el("AnexoLq06B01", q06.opcaoCatA);
+  if (q06.opcaoCatB) corpo += el("AnexoLq06B03", q06.opcaoCatB);
+  if (q06.tornouResidenteAte202003 !== undefined) corpo += el("AnexoLq06B07", q06.tornouResidenteAte202003 ? "S" : "N");
+  if (q06.optaNovoRegime !== undefined) corpo += el("AnexoLq06B09", q06.optaNovoRegime ? "S" : "N");
+  if (q06.opcaoRendimentosQ5B) corpo += el("AnexoLq06B11", q06.opcaoRendimentosQ5B);
+  if (q06.metodoQ6C1) corpo += el("AnexoLq06B05", q06.metodoQ6C1);
+  if (q06.metodoQ6C2) corpo += el("AnexoLq06B13", q06.metodoQ6C2);
   return `<Quadro06>${corpo}</Quadro06>`;
 }
 
@@ -1845,8 +1841,8 @@ function temDadosQuadro06AnexoL(q06) {
 function buildQuadro07AnexoL(q07) {
   if (!q07) return `<Quadro07/>`;
   let corpo = "";
-  if (q07.opcaoCatA) corpo += el(campoTagAnexoL07(q07.opcaoCatA), q07.opcaoCatA);
-  if (q07.opcaoCatB) corpo += el(campoTagAnexoL07(q07.opcaoCatB), q07.opcaoCatB);
+  if (q07.opcaoCatA) corpo += el("AnexoLq07B01", q07.opcaoCatA);
+  if (q07.opcaoCatB) corpo += el("AnexoLq07B03", q07.opcaoCatB);
   return `<Quadro07>${corpo}</Quadro07>`;
 }
 
