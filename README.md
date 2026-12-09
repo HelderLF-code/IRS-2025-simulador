@@ -456,6 +456,13 @@ regenerar o `simulador-irs.html`.
   alternativa ao e-fatura (Quadro 17C), só essas contam (não se somam ao e-fatura). Os
   restantes códigos do Quadro 6B do Anexo H (mecenato científico/social/cultural/
   ambiental, donativos a igrejas, etc.) ficam registados no XML mas fora do cálculo.
+  **Importante**: estas despesas não podem ser importadas de um XML — confirmado ao testar
+  com uma declaração real: a AT calcula-as a partir da sua própria base de dados de faturas
+  no momento da liquidação, não a partir de um campo da declaração submetida, pelo que não
+  constam de nenhum Modelo 3 exportado (nem deste, nem de nenhum outro). Têm de ser
+  introduzidas manualmente a partir da consulta de despesas do e-fatura no Portal das
+  Finanças, ou da nota de liquidação de um caso já tratado — nota acrescentada ao painel
+  correspondente da aplicação.
 - Exportação XML validada byte-a-byte contra 4 exemplos reais fornecidos (esqueleto vazio,
   sujeito passivo único, casal com tributação conjunta e dependente em guarda conjunta,
   e uma declaração completa com todos os anexos preenchidos).
