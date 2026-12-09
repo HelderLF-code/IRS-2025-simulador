@@ -4108,20 +4108,39 @@ if (typeof module !== "undefined" && module.exports) {
     const j = anexoJ || {};
     const q8 = j.quadro08 || {};
     const linhas = q8.linhas || [];
-    const rendimentoBruto = linhas.reduce((acc, l) => acc + (Number(l.rendimentoBruto) || 0), 0);
-    const impostoEstrangeiro = linhas.reduce((acc, l) =>
-      acc + (Number(l.impostoPagoEstrangeiroPaisFonte) || 0) + (Number(l.impostoPagoEstrangeiroImpostoRetido) || 0), 0);
+
+    // Art.º 81.º, n.º 5, al. b), do RNH (regime transitório): a isenção do método exige que o
+    // rendimento PUDESSE ser tributado no Estado da fonte, segundo a convenção para eliminar a
+    // dupla tributação (ou, na sua falta, o critério do Modelo de Convenção da OCDE). O código
+    // E22 ("outros rendimentos de capitais sem retenção") corresponde ao artigo "Outros
+    // rendimentos" desse modelo, que a generalidade das convenções segue à letra — atribuindo a
+    // tributação em exclusivo ao Estado de residência (Portugal). Por isso essa condição falha
+    // e a isenção RNH não se aplica a este código, EXCETO quando a fonte são os EUA (código de
+    // país 840): a convenção Portugal-EUA tem, no artigo equivalente, uma redação diferente que
+    // permite também a tributação no Estado da fonte. Este rendimento (e o respetivo imposto
+    // pago no estrangeiro) separa-se do resto da categoria para, mais abaixo, nunca entrar na
+    // isenção — mesmo quando o resto da Categoria E de um titular RNH estiver isento.
+    const naoIsentavelRNH = l => l.codRendimento === "E22" && l.codPais !== "840";
+    const somaLinhas = filtro => linhas.filter(filtro).reduce((acc, l) => ({
+      rendimentoBruto: acc.rendimentoBruto + (Number(l.rendimentoBruto) || 0),
+      impostoEstrangeiro: acc.impostoEstrangeiro + (Number(l.impostoPagoEstrangeiroPaisFonte) || 0) + (Number(l.impostoPagoEstrangeiroImpostoRetido) || 0)
+    }), { rendimentoBruto: 0, impostoEstrangeiro: 0 });
+
+    const total = somaLinhas(() => true);
+    const naoIsentavel = somaLinhas(naoIsentavelRNH);
     const retencoes = linhas.reduce((acc, l) => acc + (Number(l.retencaoFonte) || 0), 0);
     const optaEnglobamento = !!q8.optaEnglobamento;
     const taxa = parametros.taxaEspecialCategoriaE ?? 0.28;
 
     return {
-      rendimentoBruto,
-      impostoEstrangeiro,
+      rendimentoBruto: total.rendimentoBruto,
+      impostoEstrangeiro: total.impostoEstrangeiro,
+      rendimentoBrutoNaoIsentavelRNH: naoIsentavel.rendimentoBruto,
+      impostoEstrangeiroNaoIsentavelRNH: naoIsentavel.impostoEstrangeiro,
       retencoes,
       optaEnglobamento,
-      rendimentoEnglobado: optaEnglobamento ? rendimentoBruto : 0,
-      coletaEspecial: optaEnglobamento ? 0 : rendimentoBruto * taxa,
+      rendimentoEnglobado: optaEnglobamento ? total.rendimentoBruto : 0,
+      coletaEspecial: optaEnglobamento ? 0 : total.rendimentoBruto * taxa,
       taxaEspecial: taxa
     };
   }
@@ -4687,7 +4706,13 @@ if (typeof module !== "undefined" && module.exports) {
     const anexoJEEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoE ? 0 : info.anexoJCategoriaE.rendimentoEnglobado);
     const anexoJGEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoG ? 0 : info.anexoJCategoriaG.rendimentoEnglobado);
     const anexoJFColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoF ? 0 : info.anexoJCategoriaF.coletaEspecial);
-    const anexoJEColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoE ? 0 : info.anexoJCategoriaE.coletaEspecial);
+    // Mesmo isenta pelo RNH, a parcela não isentável do código E22 (ver nota em
+    // `processarAnexoJCategoriaE`) nunca sai do percurso normal — fica sempre sujeita à
+    // tributação autónoma (ou, se o titular optou pelo englobamento, já segue esse caminho
+    // acima, por `isentoE` ficar falso nesse caso).
+    const anexoJEColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoE
+      ? info.anexoJCategoriaE.rendimentoBrutoNaoIsentavelRNH * info.anexoJCategoriaE.taxaEspecial
+      : info.anexoJCategoriaE.coletaEspecial);
     const anexoJGColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoG ? 0 : info.anexoJCategoriaG.coletaEspecial);
 
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
@@ -4730,7 +4755,8 @@ if (typeof module !== "undefined" && module.exports) {
     const rendimentoIsentoAH = somarTitulares(info => info.isencaoAnexoL.isentoAH ? info.anexoJCategoriaAH.bruto * info.fatorLiquidoAH : 0);
     const rendimentoIsentoB = somarTitulares(info => info.isencaoAnexoL.isentoB ? info.anexoJCategoriaB.rendimentoTributavel : 0);
     const rendimentoIsentoF = somarTitulares(info => (info.isencaoAnexoL.isentoF && !info.isencaoAnexoL.semProgressividadeEFG) ? info.anexoJCategoriaF.rendimentoLiquido : 0);
-    const rendimentoIsentoE = somarTitulares(info => (info.isencaoAnexoL.isentoE && !info.isencaoAnexoL.semProgressividadeEFG) ? info.anexoJCategoriaE.rendimentoBruto : 0);
+    const rendimentoIsentoE = somarTitulares(info => (info.isencaoAnexoL.isentoE && !info.isencaoAnexoL.semProgressividadeEFG)
+      ? info.anexoJCategoriaE.rendimentoBruto - info.anexoJCategoriaE.rendimentoBrutoNaoIsentavelRNH : 0);
     const rendimentoIsentoG = somarTitulares(info => (info.isencaoAnexoL.isentoG && !info.isencaoAnexoL.semProgressividadeEFG)
       ? info.anexoJCategoriaG.obrigatorio.rendimentoLiquido + info.anexoJCategoriaG.opcional.rendimentoLiquido + info.anexoJCategoriaG.cripto.rendimentoLiquido
       : 0);
@@ -4812,6 +4838,10 @@ if (typeof module !== "undefined" && module.exports) {
         { label: `Categoria F (predial)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaF.impostoEstrangeiro, englobado: info.anexoJCategoriaF.optaEnglobamento, taxaEspecial: info.anexoJCategoriaF.taxaEspecial });
       if (!info.isencaoAnexoL.isentoE) entradasCredito.push(
         { label: `Categoria E (capitais)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: info.anexoJCategoriaE.impostoEstrangeiro, englobado: info.anexoJCategoriaE.optaEnglobamento, taxaEspecial: info.anexoJCategoriaE.taxaEspecial });
+      else if (info.anexoJCategoriaE.rendimentoBrutoNaoIsentavelRNH > 0.005) entradasCredito.push(
+        { label: `Categoria E (capitais) — código E22, fonte fora dos EUA, sem isenção RNH${sufixo}`,
+          rendimentoLiquido: info.anexoJCategoriaE.rendimentoBrutoNaoIsentavelRNH, impostoEstrangeiro: info.anexoJCategoriaE.impostoEstrangeiroNaoIsentavelRNH,
+          englobado: false, taxaEspecial: info.anexoJCategoriaE.taxaEspecial });
       if (!info.isencaoAnexoL.isentoG) entradasCredito.push(
         { label: `Categoria G — imóveis e outros incrementos obrigatórios${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.obrigatorio.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.obrigatorio.impostoEstrangeiro, englobado: true },
         { label: `Categoria G — partes sociais e outros incrementos${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: info.anexoJCategoriaG.opcional.englobado, taxaEspecial: info.anexoJCategoriaG.opcional.taxaEspecial },
@@ -4904,7 +4934,8 @@ if (typeof module !== "undefined" && module.exports) {
       isentoAH: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoAH || i.anexoJCategoriaAH.bruto <= 0.005),
       isentoB: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoB || i.anexoJCategoriaB.rendimentoTributavel <= 0.005),
       isentoF: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoF || i.anexoJCategoriaF.rendimentoLiquido <= 0.005),
-      isentoE: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoE || i.anexoJCategoriaE.rendimentoBruto <= 0.005),
+      isentoE: porTitularEstrangeiro.every(i =>
+        (i.isencaoAnexoL.isentoE && i.anexoJCategoriaE.rendimentoBrutoNaoIsentavelRNH <= 0.005) || i.anexoJCategoriaE.rendimentoBruto <= 0.005),
       isentoG: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoG ||
         (i.anexoJCategoriaG.obrigatorio.rendimentoLiquido + i.anexoJCategoriaG.opcional.rendimentoLiquido + i.anexoJCategoriaG.cripto.rendimentoLiquido) <= 0.005)
     };

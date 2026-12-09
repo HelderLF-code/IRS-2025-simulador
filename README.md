@@ -487,7 +487,20 @@ regenerar o `simulador-irs.html`.
   tiver optado pelo englobamento dessa categoria especificamente (a Categoria G, com vários
   sub-grupos — imóveis/outros incrementos de englobamento obrigatório, partes sociais,
   criptoativos —, considera-se com opção pelo englobamento quando qualquer sub-grupo com
-  rendimento estiver de facto englobado). **Correção
+  rendimento estiver de facto englobado). **Correção (Categoria E do RNH — código E22 fora
+  dos EUA nunca é isento):** a isenção do n.º 5 do art.º 81.º exige, na sua alínea b), que o
+  rendimento PUDESSE ser tributado no Estado da fonte segundo a convenção para eliminar a
+  dupla tributação aplicável (ou, na sua falta, o critério do Modelo de Convenção da OCDE). O
+  código E22 ("outros rendimentos de capitais sem retenção") corresponde ao artigo "Outros
+  rendimentos" desse modelo, que a generalidade das convenções segue à letra — atribuindo a
+  tributação em exclusivo ao Estado de residência (Portugal), nunca ao da fonte. Essa condição
+  falha, portanto, para este código, pelo que a isenção RNH não se aplica — EXCETO quando a
+  fonte são os EUA: a convenção Portugal-EUA tem, no artigo equivalente, uma redação diferente
+  que permite também a tributação no Estado da fonte. Esta exceção aplica-se mesmo quando o
+  resto da Categoria E desse titular estiver isento (e independentemente da opção pelo
+  englobamento da categoria) — a parcela de rendimento E22 de fonte fora dos EUA é sempre
+  separada do resto e tributada à parte, à taxa normal do art.º 72.º (28%), com direito ao
+  respetivo crédito de imposto por dupla tributação. **Correção
   (regime transitório do RNH, taxa de 20% nacional):** uma
   pesquisa datada anterior tinha confirmado que a taxa fixa de 20% para atividades de
   elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) está "(Revogado.)" na redação
