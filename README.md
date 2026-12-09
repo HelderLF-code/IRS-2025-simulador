@@ -435,8 +435,19 @@ regenerar o `simulador-irs.html`.
   Anexo J com a lista da Portaria n.º 150/2004 (parâmetro
   `paraisosFiscaisPortaria150_2004`, confirmada em vigor a 2025-09-06) e discrimina, por
   país, os rendimentos do estrangeiro daí provenientes — informativo, sem efeito de
-  cálculo além do já refletido pelas taxas agravadas existentes. Seleção de idioma da
-  carta (inglês/francês) ainda por implementar.
+  cálculo além do já refletido pelas taxas agravadas existentes.
+  **Seleção de idioma (português/inglês/francês)**: novo seletor junto ao botão "Gerar
+  carta ao cliente" (`index.html`, campo `cartaIdioma`); `gerarCartaHTML` passa a aceitar
+  um parâmetro `idioma` (por omissão `"pt"`) e traduz toda a carta — textos fixos,
+  frases narrativas por categoria, formatação de moeda/percentagem (separadores
+  "1.234,56" em português, "1,234.56" em inglês, "1 234,56" em francês, com o símbolo €
+  antes do valor em inglês) e os nomes dos 73 países/territórios da Portaria n.º
+  150/2004 e dos rótulos das deduções do art.º 78.º/Anexo H Quadro 6B mais comuns
+  (parâmetros `deducoesArt78Traducao`/`deducoesAnexoHQuadro6BTraducao`). Os termos
+  técnicos específicos do sistema fiscal português (IRS, Categoria A-H, IAS, NIF) mantêm-se
+  por não terem equivalente direto, com glosa em inglês/francês nas linhas onde aparecem.
+  Tradução cuidada mas não revista por um falante nativo de cada língua — convém que
+  alguém do escritório confirme antes de enviar a um cliente real.
 - **Importação de XML**: permite carregar uma declaração já exportada do Portal das
   Finanças e continuar a trabalhar a partir dela, em vez de começar sempre em branco.
   Testado com round-trip perfeito (importar e voltar a exportar sem alterar nada dá

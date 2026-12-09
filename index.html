@@ -2529,6 +2529,9 @@ indicares, assume-se o escalão mais baixo.</small></p>
 <div class="acoes">
   <button onclick="calcular()">Calcular estimativa</button>
   <button onclick="exportarXML()">Exportar XML (Modelo 3)</button>
+  <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.9rem;">Idioma da carta
+    <select id="cartaIdioma"><option value="pt">Português</option><option value="en">English</option><option value="fr">Français</option></select>
+  </label>
   <button onclick="gerarCarta()">Gerar carta ao cliente</button>
 </div>
 
@@ -8401,12 +8404,15 @@ indicares, assume-se o escalão mais baixo.</small></p>
 
   window.gerarCarta = function () {
     if (!window._ultimoResultado) { calcular(); }
+    const idioma = document.getElementById("cartaIdioma").value || "pt";
+    const localeData = idioma === "en" ? "en-GB" : idioma === "fr" ? "fr-FR" : "pt-PT";
     const html = IRSLetter.gerarCartaHTML({
       agregado: window._ultimoAgregado,
       resultado: window._ultimoResultado,
       notas: window._ultimoNotas,
       parametros,
-      dataGeracao: new Date().toLocaleDateString("pt-PT")
+      dataGeracao: new Date().toLocaleDateString(localeData),
+      idioma
     });
     const janela = window.open("", "_blank");
     janela.document.write(html);
