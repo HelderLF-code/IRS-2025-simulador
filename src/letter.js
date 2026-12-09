@@ -142,7 +142,7 @@ const L = {
     taxaEfetiva: taxa => `Taxa efetiva de tributação: ${taxa}`,
     despedidaFrase: "Ficamos ao dispor para qualquer esclarecimento adicional.",
     cumprimentos: "Com os melhores cumprimentos,",
-    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada em conformidade com a legislação fiscal portuguesa aplicável aos rendimentos de ${ano}, com base na informação e documentação que nos foi disponibilizada até ${data}. Tem natureza meramente indicativa — serve de bússola para o planeamento fiscal do(s) destinatário(s), não de veredicto definitivo — e a liquidação a emitir pela Autoridade Tributária poderá divergir do valor aqui apurado, nomeadamente por efeito de elementos entretanto conhecidos, de alterações legislativas supervenientes ou de critérios de interpretação adotados pela própria Autoridade Tributária.`
+    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada em conformidade com a legislação fiscal portuguesa aplicável aos rendimentos de ${ano}, com base na informação e documentação que nos foi disponibilizada até ${data}. Tem natureza meramente indicativa, podendo a liquidação a emitir pela Autoridade Tributária divergir do valor aqui apurado, nomeadamente em resultado de critérios de interpretação adotados pela própria Autoridade Tributária.`
   },
   en: {
     imprimir: "Print / Save as PDF",
@@ -219,7 +219,7 @@ const L = {
     taxaEfetiva: taxa => `Effective tax rate: ${taxa}`,
     despedidaFrase: "We remain available for any further clarification.",
     cumprimentos: "Yours faithfully,",
-    rodapeLegal: (data, ano) => `This estimate was prepared in accordance with Portuguese tax law applicable to ${ano} income, on the basis of the information and documentation made available to us up to ${data}. It is merely indicative in nature — serving as a compass for the recipient(s)' tax planning, not a final verdict — and the assessment ultimately issued by the Portuguese Tax Authority may differ from the amount calculated here, namely as a result of information that subsequently comes to light, later legislative changes, or interpretative criteria adopted by the Tax Authority itself.`
+    rodapeLegal: (data, ano) => `This estimate was prepared in accordance with Portuguese tax law applicable to ${ano} income, on the basis of the information and documentation made available to us up to ${data}. It is merely indicative in nature, and the assessment ultimately issued by the Portuguese Tax Authority may differ from the amount calculated here, namely as a result of interpretative criteria adopted by the Tax Authority itself.`
   },
   fr: {
     imprimir: "Imprimer / Enregistrer en PDF",
@@ -296,7 +296,7 @@ const L = {
     taxaEfetiva: taxa => `Taux d'imposition effectif : ${taxa}`,
     despedidaFrase: "Nous restons à votre disposition pour toute précision complémentaire.",
     cumprimentos: "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées,",
-    rodapeLegal: (data, ano) => `La présente estimation a été établie conformément à la législation fiscale portugaise applicable aux revenus de ${ano}, sur la base des informations et de la documentation qui nous ont été communiquées jusqu'au ${data}. Elle revêt un caractère purement indicatif — une boussole pour la planification fiscale du ou des destinataires, non un verdict définitif — et l'avis d'imposition émis par l'Autorité fiscale portugaise pourra différer du montant ici calculé, notamment en raison d'éléments ultérieurement connus, de modifications législatives postérieures ou de critères d'interprétation retenus par l'Autorité fiscale elle-même.`
+    rodapeLegal: (data, ano) => `La présente estimation a été établie conformément à la législation fiscale portugaise applicable aux revenus de ${ano}, sur la base des informations et de la documentation qui nous ont été communiquées jusqu'au ${data}. Elle revêt un caractère purement indicatif, et l'avis d'imposition émis par l'Autorité fiscale portugaise pourra différer du montant ici calculé, notamment en raison de critères d'interprétation retenus par l'Autorité fiscale elle-même.`
   }
 };
 

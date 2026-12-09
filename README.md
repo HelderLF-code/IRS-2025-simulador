@@ -70,6 +70,23 @@ regenerar o `simulador-irs.html`.
     anos** (n.º 6 do artigo) — por confirmar antes de usar num caso real em que este
     abatimento não seja zero (não é o caso de nenhum exemplo real testado até agora, todos
     com rendimento demasiado alto ou com Categoria E/F/G presente).
+  - **Limite global e decrescente às deduções à coleta (art.º 78.º, n.ºs 7/8)**: a soma das
+    deduções das alíneas c) a h), k) e m) do n.º 1 (despesas de saúde, educação, imóveis,
+    pensões de alimentos, exigência de fatura, lares e benefícios fiscais — "lares" e a al.
+    m), trabalho doméstico, não estão modeladas nesta aplicação, logo nunca contribuem para a
+    soma) não pode exceder um limite que depende do rendimento coletável, já dividido pelo
+    quociente familiar (art.º 69.º): sem limite até ao 1.º escalão do art.º 68.º (€8.059 em
+    2025), decrescente linearmente de €2.500 para €1.000 entre esse valor e o limiar do
+    art.º 68.º-A (€80.000), fixo em €1.000 acima disso — fórmula confirmada contra a página
+    de deduções do Portal das Finanças, por não vir em texto simples no Código (é mostrada
+    como imagem/fórmula). Majoração de 5% quando o agregado tem 3 ou mais dependentes a
+    cargo (n.º 8) — lida como 5% × número total de dependentes, não confirmada com um
+    exemplo numérico oficial. Validado contra um exemplo real (Demonstração de Liquidação da
+    AT, NIFs 153253622/153253630): a app reproduz exatamente a estrutura "Total das Deduções
+    sujeitas a limite (art 78)" / "Limite" / "Dedução Efetiva" desse documento (nesse caso
+    concreto, o limite calculado não chegava a cortar nada — confirmado, não só assumido).
+    As despesas gerais e familiares (al. b) e a dedução por deficiência (al. i) ficam
+    corretamente fora deste limite, por a lei as excluir expressamente.
 - **Marcador visual de campos preenchidos**: qualquer input de texto/número/data ou select
   com um valor (não vazio, nem a opção "(não indicado)") fica com um contorno e fundo verde
   subtil, em todos os separadores. Atualiza-se em tempo real ao escrever/escolher (inclui
@@ -668,10 +685,9 @@ regenerar o `simulador-irs.html`.
   declaração... nem constitui aconselhamento definitivo") deu lugar a um texto mais direto,
   nas três línguas, que primeiro afirma a conformidade com a legislação fiscal portuguesa e
   a base (informação/documentação disponibilizada até à data) em que assenta a estimativa, e
-  só depois esclarece a sua natureza indicativa — com a imagem de uma "bússola" para o
-  planeamento fiscal, em vez de um "veredicto definitivo" — e as razões pelas quais a
-  liquidação final da AT pode divergir (elementos entretanto conhecidos, alterações
-  legislativas supervenientes, critérios de interpretação da própria AT).
+  só depois esclarece, em poucas palavras, a sua natureza meramente indicativa e que a
+  liquidação final da AT pode divergir do valor apurado, por efeito dos critérios de
+  interpretação da própria AT.
 - **Importação de XML**: permite carregar uma declaração já exportada do Portal das
   Finanças e continuar a trabalhar a partir dela, em vez de começar sempre em branco.
   Testado com round-trip perfeito (importar e voltar a exportar sem alterar nada dá

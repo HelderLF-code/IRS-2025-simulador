@@ -2936,6 +2936,26 @@ const PARAMETROS_2025 = {
     imoveis: { taxa: 0.15, limite: 296, porAgregado: false, label: "Encargos com imóveis (juros/rendas habitação)" },
     exigenciaFatura: { taxa: 0.15, limite: 250, porAgregado: true, label: "Dedução por exigência de fatura (IVA)" }
   },
+  // Art.º 78.º, n.ºs 7/8: limite global e decrescente, por escalão de rendimento coletável
+  // (após o divisor do quociente familiar, art.º 69.º), à soma das deduções das alíneas c) a
+  // h), k) e m) do n.º 1 (saúde, educação, imóveis, pensões de alimentos, exigência de
+  // fatura, lares e benefícios fiscais — "lares" e a al. m), encargos com trabalho
+  // doméstico, não estão modeladas nesta aplicação, logo nunca contribuem para a soma).
+  // `valorMaximo`/`valorMinimo` confirmados contra a página de deduções do Portal das
+  // Finanças (fórmula "1.000 € + [(2.500 € − 1.000 €) × ((80.000 € − rendimento coletável) /
+  // (80.000 € − 1.º escalão))]"); sem limite até ao 1.º escalão do art.º 68.º (array
+  // `escaloesIRS`), 1.000 € fixo acima do limiar do art.º 68.º-A (€80.000, já usado em
+  // `taxaAdicionalSolidariedade.limiar`). `majoracaoPorDependente`/`limiarDependentes`:
+  // majoração de 5% "por cada dependente" quando o agregado tiver 3 ou mais dependentes a
+  // cargo (n.º 8) — leitura adotada: 5% × número total de dependentes (não apenas os que
+  // excedem 2), por ser a leitura mais direta do texto ("majorados... por cada
+  // dependente"), não confirmada com um exemplo numérico oficial.
+  limiteGlobalDeducoesColeta: {
+    valorMinimo: 1000,
+    valorMaximo: 2500,
+    majoracaoPorDependente: 0.05,
+    limiarDependentes: 3
+  },
   // Deduções à coleta do Anexo H, Quadro 6B — só os códigos mais comuns (PPR, regimes
   // complementares de poupança-reforma, e despesas/benefícios de pessoas com deficiência).
   // Os restantes códigos do quadro (mecenato científico/social/cultural/ambiental, doações
@@ -3530,8 +3550,12 @@ if (typeof module !== "undefined" && module.exports) {
   // são desiguais (um limite duplicado e só depois aplicado deixaria passar, por exemplo,
   // uma despesa de 500€ só do titular A, quando o limite individual dele são 250€). As
   // restantes (saúde, educação, imóveis) continuam com um único limite por agregado,
-  // somando primeiro as despesas dos dois titulares. Não inclui ainda o limite geral e
-  // decrescente por escalão de rendimento previsto no art.º 78.º-B.
+  // somando primeiro as despesas dos dois titulares. O limite geral e decrescente por
+  // escalão de rendimento (art.º 78.º, n.º 7/8) é aplicado à parte, em
+  // `calcularLimiteGlobalDeducoesColeta`, sobre a soma desta função com outras deduções à
+  // coleta que não são despesas gerais familiares (pensões de alimentos, benefícios
+  // fiscais) — por isso esta função devolve os valores desta categoria sem ainda aplicar
+  // esse limite global.
   function calcularDeducoesArt78(despesasEFatura, agregado, parametros) {
     const config = parametros.deducoesArt78 || {};
     const titulares = agregado.tributacaoConjunta ? ["A", "B"] : ["A"];
@@ -3557,6 +3581,39 @@ if (typeof module !== "undefined" && module.exports) {
     const totalDeducao = porCategoria.reduce((acc, c) => acc + c.deducao, 0);
 
     return { porCategoria, totalDespesas, totalDeducao };
+  }
+
+  // Art.º 78.º, n.ºs 7/8 do CIRS: limite global e decrescente, por escalão de rendimento
+  // coletável (já dividido pelo quociente familiar, art.º 69.º), à soma das deduções à
+  // coleta das alíneas c) a h), k) e m) do n.º 1 — despesas de saúde, educação, imóveis,
+  // pensões de alimentos, exigência de fatura, encargos com lares e benefícios fiscais
+  // (`somaSujeitaALimite`, calculada pelo chamador a partir de `calcularDeducoesArt78`,
+  // excluindo a al. b) despesas gerais familiares, mais `calcularDeducaoPensoesAlimentos` e
+  // `calcularDeducaoBeneficiosDeficiencia` — "lares" e a al. m), trabalho doméstico, não
+  // estão modeladas nesta aplicação, logo nunca entram nessa soma). Sem limite até ao 1.º
+  // escalão do art.º 68.º; decresce linearmente de €2.500 para €1.000 entre esse valor e o
+  // limiar do art.º 68.º-A (€80.000); fixo em €1.000 acima desse limiar — fórmula confirmada
+  // contra a página de deduções do Portal das Finanças para 2025 (1.º escalão €8.059). A
+  // majoração de 5% "por cada dependente", quando o agregado tiver 3 ou mais dependentes a
+  // cargo (n.º 8), é lida como 5% × número total de dependentes (não só os que excedem 2) —
+  // ver nota em `parametros_2025.js`, não confirmada com um exemplo numérico oficial.
+  function calcularLimiteGlobalDeducoesColeta(somaSujeitaALimite, rendimentoColetavelAposDivisor, numDependentes, parametros) {
+    const cfg = parametros.limiteGlobalDeducoesColeta;
+    const primeiroEscalao = parametros.escaloesIRS[0].ate;
+    const limiarSolidariedade = parametros.taxaAdicionalSolidariedade.limiar;
+
+    let limite = Infinity;
+    if (rendimentoColetavelAposDivisor > primeiroEscalao) {
+      limite = rendimentoColetavelAposDivisor <= limiarSolidariedade
+        ? cfg.valorMinimo + (cfg.valorMaximo - cfg.valorMinimo) *
+          ((limiarSolidariedade - rendimentoColetavelAposDivisor) / (limiarSolidariedade - primeiroEscalao))
+        : cfg.valorMinimo;
+      if (numDependentes >= cfg.limiarDependentes) limite *= 1 + cfg.majoracaoPorDependente * numDependentes;
+    }
+
+    const deducaoAplicada = Math.min(somaSujeitaALimite, limite);
+    const excesso = Math.max(0, somaSujeitaALimite - deducaoAplicada);
+    return { limite, somaSujeitaALimite, deducaoAplicada, excesso };
   }
 
   // Dedução à coleta por pensões de alimentos pagas (art.º 83.º-A do CIRS, Anexo H Quadro 6A):
@@ -4799,7 +4856,12 @@ if (typeof module !== "undefined" && module.exports) {
     const dedColetaDependentes = deducaoPorDependentes(agregado.dependentes || [], parametros);
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
     const deducaoBeneficios = calcularDeducaoBeneficiosDeficiencia(anexoH, parametros);
-    const dedColetaTotal = dedColetaDependentes + deducoesArt78.totalDeducao + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
+    const categoriaGeraisFamiliares = deducoesArt78.porCategoria.find(c => c.chave === "geraisFamiliares");
+    const deducaoGeraisFamiliares = categoriaGeraisFamiliares ? categoriaGeraisFamiliares.deducao : 0;
+    const somaSujeitaALimiteGlobal = (deducoesArt78.totalDeducao - deducaoGeraisFamiliares) + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
+    const rendimentoColetavelAposDivisor = divisor > 0 ? rendimentoColetavelAjustado / divisor : rendimentoColetavelAjustado;
+    const limiteGlobalDeducoesColeta = calcularLimiteGlobalDeducoesColeta(somaSujeitaALimiteGlobal, rendimentoColetavelAposDivisor, numDependentes, parametros);
+    const dedColetaTotal = dedColetaDependentes + deducaoGeraisFamiliares + limiteGlobalDeducoesColeta.deducaoAplicada;
     const taxaAdicionalSolidariedade = calcularTaxaAdicionalSolidariedade(rendimentoColetavelAjustado, agregado.tributacaoConjunta, parametros);
     // Nota sobre a linha 16 da Demonstração de Liquidação da AT ("Excesso em relação ao
     // limite do quociente familiar", art.º 69.º, n.º 5): a AT mostra-a como uma linha à
@@ -4986,6 +5048,7 @@ if (typeof module !== "undefined" && module.exports) {
       deducoesArt78,
       deducaoPensoesAlimentos: dedPensoesAlimentos,
       deducaoBeneficiosDeficiencia: deducaoBeneficios,
+      limiteGlobalDeducoesColeta,
       deducaoColetaTotal: dedColetaTotal,
       taxaAdicionalSolidariedade,
       beneficioMunicipalPercentagem,
@@ -5011,6 +5074,7 @@ if (typeof module !== "undefined" && module.exports) {
     calcularMaisValiasMobiliariasAnexoG,
     coeficienteDesvalorizacaoMoeda,
     calcularDeducoesArt78,
+    calcularLimiteGlobalDeducoesColeta,
     calcularDeducaoPensoesAlimentos,
     calcularDeducaoBeneficiosDeficiencia,
     calcularExclusaoPropriedadeIntelectualAnexoH,
@@ -8698,7 +8762,7 @@ const L = {
     taxaEfetiva: taxa => `Taxa efetiva de tributação: ${taxa}`,
     despedidaFrase: "Ficamos ao dispor para qualquer esclarecimento adicional.",
     cumprimentos: "Com os melhores cumprimentos,",
-    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada em conformidade com a legislação fiscal portuguesa aplicável aos rendimentos de ${ano}, com base na informação e documentação que nos foi disponibilizada até ${data}. Tem natureza meramente indicativa — serve de bússola para o planeamento fiscal do(s) destinatário(s), não de veredicto definitivo — e a liquidação a emitir pela Autoridade Tributária poderá divergir do valor aqui apurado, nomeadamente por efeito de elementos entretanto conhecidos, de alterações legislativas supervenientes ou de critérios de interpretação adotados pela própria Autoridade Tributária.`
+    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada em conformidade com a legislação fiscal portuguesa aplicável aos rendimentos de ${ano}, com base na informação e documentação que nos foi disponibilizada até ${data}. Tem natureza meramente indicativa, podendo a liquidação a emitir pela Autoridade Tributária divergir do valor aqui apurado, nomeadamente em resultado de critérios de interpretação adotados pela própria Autoridade Tributária.`
   },
   en: {
     imprimir: "Print / Save as PDF",
@@ -8775,7 +8839,7 @@ const L = {
     taxaEfetiva: taxa => `Effective tax rate: ${taxa}`,
     despedidaFrase: "We remain available for any further clarification.",
     cumprimentos: "Yours faithfully,",
-    rodapeLegal: (data, ano) => `This estimate was prepared in accordance with Portuguese tax law applicable to ${ano} income, on the basis of the information and documentation made available to us up to ${data}. It is merely indicative in nature — serving as a compass for the recipient(s)' tax planning, not a final verdict — and the assessment ultimately issued by the Portuguese Tax Authority may differ from the amount calculated here, namely as a result of information that subsequently comes to light, later legislative changes, or interpretative criteria adopted by the Tax Authority itself.`
+    rodapeLegal: (data, ano) => `This estimate was prepared in accordance with Portuguese tax law applicable to ${ano} income, on the basis of the information and documentation made available to us up to ${data}. It is merely indicative in nature, and the assessment ultimately issued by the Portuguese Tax Authority may differ from the amount calculated here, namely as a result of interpretative criteria adopted by the Tax Authority itself.`
   },
   fr: {
     imprimir: "Imprimer / Enregistrer en PDF",
@@ -8852,7 +8916,7 @@ const L = {
     taxaEfetiva: taxa => `Taux d'imposition effectif : ${taxa}`,
     despedidaFrase: "Nous restons à votre disposition pour toute précision complémentaire.",
     cumprimentos: "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées,",
-    rodapeLegal: (data, ano) => `La présente estimation a été établie conformément à la législation fiscale portugaise applicable aux revenus de ${ano}, sur la base des informations et de la documentation qui nous ont été communiquées jusqu'au ${data}. Elle revêt un caractère purement indicatif — une boussole pour la planification fiscale du ou des destinataires, non un verdict définitif — et l'avis d'imposition émis par l'Autorité fiscale portugaise pourra différer du montant ici calculé, notamment en raison d'éléments ultérieurement connus, de modifications législatives postérieures ou de critères d'interprétation retenus par l'Autorité fiscale elle-même.`
+    rodapeLegal: (data, ano) => `La présente estimation a été établie conformément à la législation fiscale portugaise applicable aux revenus de ${ano}, sur la base des informations et de la documentation qui nous ont été communiquées jusqu'au ${data}. Elle revêt un caractère purement indicatif, et l'avis d'imposition émis par l'Autorité fiscale portugaise pourra différer du montant ici calculé, notamment en raison de critères d'interprétation retenus par l'Autorité fiscale elle-même.`
   }
 };
 
@@ -9462,6 +9526,13 @@ if (typeof module !== "undefined" && module.exports) {
     const despesasArt78 = (resultado.deducoesArt78 && resultado.deducoesArt78.porCategoria || [])
       .map(c => `<tr><td>${c.label}</td><td>${formatarMoeda(c.despesa)} €</td><td>${formatarMoeda(c.deducao)} €</td></tr>`)
       .join("");
+    const despesaPensoesAlimentos = resultado.deducaoPensoesAlimentos > 0.005
+      ? `<tr><td>Pensões de alimentos pagas</td><td>—</td><td>${formatarMoeda(resultado.deducaoPensoesAlimentos)} €</td></tr>` : "";
+    const despesasBeneficios = ((resultado.deducaoBeneficiosDeficiencia && resultado.deducaoBeneficiosDeficiencia.porLinha) || [])
+      .filter(l => l.calculado)
+      .map(l => `<tr><td>Benefício fiscal, código ${l.codigo}</td><td>${formatarMoeda(l.importancia)} €</td><td>${formatarMoeda(l.deducao)} €</td></tr>`)
+      .join("");
+    const lg = resultado.limiteGlobalDeducoesColeta || {};
 
     return `
     <p class="aviso-topo">Demonstração de liquidação (referência interna, estrutura e numeração
@@ -9496,14 +9567,27 @@ if (typeof module !== "undefined" && module.exports) {
       ${linhaDemonstracao(25, "IMPOSTOS APURADOS", linha25, "positivo = a pagar; negativo = reembolso (convenção da AT — o resto desta aplicação usa a convenção oposta)")}
       </tbody>
     </table>
-    ${despesasArt78 ? `
+    ${(despesasArt78 || despesaPensoesAlimentos || despesasBeneficios) ? `
     <table>
       <thead><tr><th>Deduções à Coleta (art.º 78.º e seguintes)</th><th>Valor Despesa</th><th>Dedução</th></tr></thead>
-      <tbody>${despesasArt78}</tbody>
+      <tbody>${despesasArt78}${despesaPensoesAlimentos}${despesasBeneficios}</tbody>
     </table>
-    <p class="aviso-topo">Não modelado: o limite global e decrescente por escalão de rendimento às
-    deduções das alíneas c) a h), k) e m) do art.º 78.º, n.º 1 (art.º 78.º, n.º 7/8) — esta
-    aplicação só aplica o limite de cada despesa isoladamente.</p>` : ""}
+    <table>
+      <thead><tr><th colspan="2">Limite global e decrescente (art.º 78.º, n.º 7/8)</th></tr></thead>
+      <tbody>
+      <tr><td>Total das Deduções sujeitas a limite (alíneas c) a h), k) e m))</td><td>${formatarMoeda(lg.somaSujeitaALimite || 0)} €</td></tr>
+      <tr><td>Limite aplicável <small class="hint">(rendimento coletável/divisor ${(qf.divisorTotal || 1).toFixed(3)} = ${formatarMoeda((resultado.rendimentoColetavel || 0) / (qf.divisorTotal || 1))} €)</small></td><td>${lg.limite === Infinity ? "sem limite" : formatarMoeda(lg.limite || 0) + " €"}</td></tr>
+      <tr><td>Excesso cortado pelo limite</td><td>${formatarMoeda(lg.excesso || 0)} €</td></tr>
+      <tr><td>Dedução efetiva (sujeita a limite)</td><td>${formatarMoeda(lg.deducaoAplicada || 0)} €</td></tr>
+      </tbody>
+    </table>
+    <p class="aviso-topo">Despesas gerais e familiares (al. b) e pessoas com deficiência
+    (al. i) ficam fora deste limite, por a lei as excluir. "Encargos com lares" e "encargos
+    com retribuição pela prestação de trabalho doméstico" (al. h/m) e a generalidade dos
+    benefícios fiscais do Quadro 6B do Anexo H (mecenato, donativos, etc., fora dos códigos
+    601-607 já modelados) não têm campo nesta aplicação — entram no limite com valor zero,
+    mesmo que existam na declaração real, o que pode subestimar ligeiramente o total sujeito
+    a limite (nunca o limite em si, que depende só do rendimento coletável).</p>` : ""}
     `;
   }
 

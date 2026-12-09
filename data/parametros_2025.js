@@ -237,6 +237,26 @@ const PARAMETROS_2025 = {
     imoveis: { taxa: 0.15, limite: 296, porAgregado: false, label: "Encargos com imóveis (juros/rendas habitação)" },
     exigenciaFatura: { taxa: 0.15, limite: 250, porAgregado: true, label: "Dedução por exigência de fatura (IVA)" }
   },
+  // Art.º 78.º, n.ºs 7/8: limite global e decrescente, por escalão de rendimento coletável
+  // (após o divisor do quociente familiar, art.º 69.º), à soma das deduções das alíneas c) a
+  // h), k) e m) do n.º 1 (saúde, educação, imóveis, pensões de alimentos, exigência de
+  // fatura, lares e benefícios fiscais — "lares" e a al. m), encargos com trabalho
+  // doméstico, não estão modeladas nesta aplicação, logo nunca contribuem para a soma).
+  // `valorMaximo`/`valorMinimo` confirmados contra a página de deduções do Portal das
+  // Finanças (fórmula "1.000 € + [(2.500 € − 1.000 €) × ((80.000 € − rendimento coletável) /
+  // (80.000 € − 1.º escalão))]"); sem limite até ao 1.º escalão do art.º 68.º (array
+  // `escaloesIRS`), 1.000 € fixo acima do limiar do art.º 68.º-A (€80.000, já usado em
+  // `taxaAdicionalSolidariedade.limiar`). `majoracaoPorDependente`/`limiarDependentes`:
+  // majoração de 5% "por cada dependente" quando o agregado tiver 3 ou mais dependentes a
+  // cargo (n.º 8) — leitura adotada: 5% × número total de dependentes (não apenas os que
+  // excedem 2), por ser a leitura mais direta do texto ("majorados... por cada
+  // dependente"), não confirmada com um exemplo numérico oficial.
+  limiteGlobalDeducoesColeta: {
+    valorMinimo: 1000,
+    valorMaximo: 2500,
+    majoracaoPorDependente: 0.05,
+    limiarDependentes: 3
+  },
   // Deduções à coleta do Anexo H, Quadro 6B — só os códigos mais comuns (PPR, regimes
   // complementares de poupança-reforma, e despesas/benefícios de pessoas com deficiência).
   // Os restantes códigos do quadro (mecenato científico/social/cultural/ambiental, doações

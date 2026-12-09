@@ -2773,6 +2773,13 @@ indicares, assume-se o escalão mais baixo.</small></p>
     const despesasArt78 = (resultado.deducoesArt78 && resultado.deducoesArt78.porCategoria || [])
       .map(c => `<tr><td>${c.label}</td><td>${formatarMoeda(c.despesa)} €</td><td>${formatarMoeda(c.deducao)} €</td></tr>`)
       .join("");
+    const despesaPensoesAlimentos = resultado.deducaoPensoesAlimentos > 0.005
+      ? `<tr><td>Pensões de alimentos pagas</td><td>—</td><td>${formatarMoeda(resultado.deducaoPensoesAlimentos)} €</td></tr>` : "";
+    const despesasBeneficios = ((resultado.deducaoBeneficiosDeficiencia && resultado.deducaoBeneficiosDeficiencia.porLinha) || [])
+      .filter(l => l.calculado)
+      .map(l => `<tr><td>Benefício fiscal, código ${l.codigo}</td><td>${formatarMoeda(l.importancia)} €</td><td>${formatarMoeda(l.deducao)} €</td></tr>`)
+      .join("");
+    const lg = resultado.limiteGlobalDeducoesColeta || {};
 
     return `
     <p class="aviso-topo">Demonstração de liquidação (referência interna, estrutura e numeração
@@ -2807,14 +2814,27 @@ indicares, assume-se o escalão mais baixo.</small></p>
       ${linhaDemonstracao(25, "IMPOSTOS APURADOS", linha25, "positivo = a pagar; negativo = reembolso (convenção da AT — o resto desta aplicação usa a convenção oposta)")}
       </tbody>
     </table>
-    ${despesasArt78 ? `
+    ${(despesasArt78 || despesaPensoesAlimentos || despesasBeneficios) ? `
     <table>
       <thead><tr><th>Deduções à Coleta (art.º 78.º e seguintes)</th><th>Valor Despesa</th><th>Dedução</th></tr></thead>
-      <tbody>${despesasArt78}</tbody>
+      <tbody>${despesasArt78}${despesaPensoesAlimentos}${despesasBeneficios}</tbody>
     </table>
-    <p class="aviso-topo">Não modelado: o limite global e decrescente por escalão de rendimento às
-    deduções das alíneas c) a h), k) e m) do art.º 78.º, n.º 1 (art.º 78.º, n.º 7/8) — esta
-    aplicação só aplica o limite de cada despesa isoladamente.</p>` : ""}
+    <table>
+      <thead><tr><th colspan="2">Limite global e decrescente (art.º 78.º, n.º 7/8)</th></tr></thead>
+      <tbody>
+      <tr><td>Total das Deduções sujeitas a limite (alíneas c) a h), k) e m))</td><td>${formatarMoeda(lg.somaSujeitaALimite || 0)} €</td></tr>
+      <tr><td>Limite aplicável <small class="hint">(rendimento coletável/divisor ${(qf.divisorTotal || 1).toFixed(3)} = ${formatarMoeda((resultado.rendimentoColetavel || 0) / (qf.divisorTotal || 1))} €)</small></td><td>${lg.limite === Infinity ? "sem limite" : formatarMoeda(lg.limite || 0) + " €"}</td></tr>
+      <tr><td>Excesso cortado pelo limite</td><td>${formatarMoeda(lg.excesso || 0)} €</td></tr>
+      <tr><td>Dedução efetiva (sujeita a limite)</td><td>${formatarMoeda(lg.deducaoAplicada || 0)} €</td></tr>
+      </tbody>
+    </table>
+    <p class="aviso-topo">Despesas gerais e familiares (al. b) e pessoas com deficiência
+    (al. i) ficam fora deste limite, por a lei as excluir. "Encargos com lares" e "encargos
+    com retribuição pela prestação de trabalho doméstico" (al. h/m) e a generalidade dos
+    benefícios fiscais do Quadro 6B do Anexo H (mecenato, donativos, etc., fora dos códigos
+    601-607 já modelados) não têm campo nesta aplicação — entram no limite com valor zero,
+    mesmo que existam na declaração real, o que pode subestimar ligeiramente o total sujeito
+    a limite (nunca o limite em si, que depende só do rendimento coletável).</p>` : ""}
     `;
   }
 

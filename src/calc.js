@@ -314,8 +314,12 @@
   // são desiguais (um limite duplicado e só depois aplicado deixaria passar, por exemplo,
   // uma despesa de 500€ só do titular A, quando o limite individual dele são 250€). As
   // restantes (saúde, educação, imóveis) continuam com um único limite por agregado,
-  // somando primeiro as despesas dos dois titulares. Não inclui ainda o limite geral e
-  // decrescente por escalão de rendimento previsto no art.º 78.º-B.
+  // somando primeiro as despesas dos dois titulares. O limite geral e decrescente por
+  // escalão de rendimento (art.º 78.º, n.º 7/8) é aplicado à parte, em
+  // `calcularLimiteGlobalDeducoesColeta`, sobre a soma desta função com outras deduções à
+  // coleta que não são despesas gerais familiares (pensões de alimentos, benefícios
+  // fiscais) — por isso esta função devolve os valores desta categoria sem ainda aplicar
+  // esse limite global.
   function calcularDeducoesArt78(despesasEFatura, agregado, parametros) {
     const config = parametros.deducoesArt78 || {};
     const titulares = agregado.tributacaoConjunta ? ["A", "B"] : ["A"];
@@ -341,6 +345,39 @@
     const totalDeducao = porCategoria.reduce((acc, c) => acc + c.deducao, 0);
 
     return { porCategoria, totalDespesas, totalDeducao };
+  }
+
+  // Art.º 78.º, n.ºs 7/8 do CIRS: limite global e decrescente, por escalão de rendimento
+  // coletável (já dividido pelo quociente familiar, art.º 69.º), à soma das deduções à
+  // coleta das alíneas c) a h), k) e m) do n.º 1 — despesas de saúde, educação, imóveis,
+  // pensões de alimentos, exigência de fatura, encargos com lares e benefícios fiscais
+  // (`somaSujeitaALimite`, calculada pelo chamador a partir de `calcularDeducoesArt78`,
+  // excluindo a al. b) despesas gerais familiares, mais `calcularDeducaoPensoesAlimentos` e
+  // `calcularDeducaoBeneficiosDeficiencia` — "lares" e a al. m), trabalho doméstico, não
+  // estão modeladas nesta aplicação, logo nunca entram nessa soma). Sem limite até ao 1.º
+  // escalão do art.º 68.º; decresce linearmente de €2.500 para €1.000 entre esse valor e o
+  // limiar do art.º 68.º-A (€80.000); fixo em €1.000 acima desse limiar — fórmula confirmada
+  // contra a página de deduções do Portal das Finanças para 2025 (1.º escalão €8.059). A
+  // majoração de 5% "por cada dependente", quando o agregado tiver 3 ou mais dependentes a
+  // cargo (n.º 8), é lida como 5% × número total de dependentes (não só os que excedem 2) —
+  // ver nota em `parametros_2025.js`, não confirmada com um exemplo numérico oficial.
+  function calcularLimiteGlobalDeducoesColeta(somaSujeitaALimite, rendimentoColetavelAposDivisor, numDependentes, parametros) {
+    const cfg = parametros.limiteGlobalDeducoesColeta;
+    const primeiroEscalao = parametros.escaloesIRS[0].ate;
+    const limiarSolidariedade = parametros.taxaAdicionalSolidariedade.limiar;
+
+    let limite = Infinity;
+    if (rendimentoColetavelAposDivisor > primeiroEscalao) {
+      limite = rendimentoColetavelAposDivisor <= limiarSolidariedade
+        ? cfg.valorMinimo + (cfg.valorMaximo - cfg.valorMinimo) *
+          ((limiarSolidariedade - rendimentoColetavelAposDivisor) / (limiarSolidariedade - primeiroEscalao))
+        : cfg.valorMinimo;
+      if (numDependentes >= cfg.limiarDependentes) limite *= 1 + cfg.majoracaoPorDependente * numDependentes;
+    }
+
+    const deducaoAplicada = Math.min(somaSujeitaALimite, limite);
+    const excesso = Math.max(0, somaSujeitaALimite - deducaoAplicada);
+    return { limite, somaSujeitaALimite, deducaoAplicada, excesso };
   }
 
   // Dedução à coleta por pensões de alimentos pagas (art.º 83.º-A do CIRS, Anexo H Quadro 6A):
@@ -1583,7 +1620,12 @@
     const dedColetaDependentes = deducaoPorDependentes(agregado.dependentes || [], parametros);
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
     const deducaoBeneficios = calcularDeducaoBeneficiosDeficiencia(anexoH, parametros);
-    const dedColetaTotal = dedColetaDependentes + deducoesArt78.totalDeducao + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
+    const categoriaGeraisFamiliares = deducoesArt78.porCategoria.find(c => c.chave === "geraisFamiliares");
+    const deducaoGeraisFamiliares = categoriaGeraisFamiliares ? categoriaGeraisFamiliares.deducao : 0;
+    const somaSujeitaALimiteGlobal = (deducoesArt78.totalDeducao - deducaoGeraisFamiliares) + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
+    const rendimentoColetavelAposDivisor = divisor > 0 ? rendimentoColetavelAjustado / divisor : rendimentoColetavelAjustado;
+    const limiteGlobalDeducoesColeta = calcularLimiteGlobalDeducoesColeta(somaSujeitaALimiteGlobal, rendimentoColetavelAposDivisor, numDependentes, parametros);
+    const dedColetaTotal = dedColetaDependentes + deducaoGeraisFamiliares + limiteGlobalDeducoesColeta.deducaoAplicada;
     const taxaAdicionalSolidariedade = calcularTaxaAdicionalSolidariedade(rendimentoColetavelAjustado, agregado.tributacaoConjunta, parametros);
     // Nota sobre a linha 16 da Demonstração de Liquidação da AT ("Excesso em relação ao
     // limite do quociente familiar", art.º 69.º, n.º 5): a AT mostra-a como uma linha à
@@ -1770,6 +1812,7 @@
       deducoesArt78,
       deducaoPensoesAlimentos: dedPensoesAlimentos,
       deducaoBeneficiosDeficiencia: deducaoBeneficios,
+      limiteGlobalDeducoesColeta,
       deducaoColetaTotal: dedColetaTotal,
       taxaAdicionalSolidariedade,
       beneficioMunicipalPercentagem,
@@ -1795,6 +1838,7 @@
     calcularMaisValiasMobiliariasAnexoG,
     coeficienteDesvalorizacaoMoeda,
     calcularDeducoesArt78,
+    calcularLimiteGlobalDeducoesColeta,
     calcularDeducaoPensoesAlimentos,
     calcularDeducaoBeneficiosDeficiencia,
     calcularExclusaoPropriedadeIntelectualAnexoH,
