@@ -470,6 +470,24 @@ regenerar o `simulador-irs.html`.
   rendimento de Categoria E do estrangeiro de um RNH inflacionava artificialmente o
   imposto apurado (quer tributado a 28%, antes da 1.ª parte desta correção, quer isento
   *com* progressividade, se a isenção não distinguisse a exceção do n.º 7). **Correção
+  (Categoria E/F/G do RNH/IFICI — a isenção não é obrigatória)**: a isenção acima não é
+  automática/incondicional — o art.º 81.º, n.º 8 (redação então em vigor), deixa o titular
+  optar pelo método do crédito de imposto em vez da isenção, desde que, nesse caso, englobe
+  o rendimento (opção já capturada por esta aplicação por categoria — Quadro 7B do Anexo J
+  para a Categoria F, Quadro 8B para a E, Quadro 9.2C/9.4B para a G — e já usada para decidir
+  entre tributação autónoma/englobamento quando o regime não é RNH/IFICI). Esta aplicação
+  tratava como isenta qualquer Categoria E/F/G de um titular RNH/IFICI incondicionalmente,
+  ignorando essa opção — **confirmado com o comprovativo de entrega real de uma declaração**
+  em que um titular RNH optou explicitamente pelo englobamento de um ganho com criptoativos
+  (Quadro 9.4B do Anexo J) em vez de usufruir da isenção (provavelmente por a contraparte
+  não residir num Estado com convenção/troca de informações aplicável a este tipo de ativo,
+  uma das condições do n.º 5, alínea b) — tratá-lo como isento inflacionava o Rendimento
+  Global ao incluir, na isenção, um ganho que o próprio titular já tinha corretamente optado
+  por não isentar. Corrigido para a isenção automática só se aplicar quando o titular NÃO
+  tiver optado pelo englobamento dessa categoria especificamente (a Categoria G, com vários
+  sub-grupos — imóveis/outros incrementos de englobamento obrigatório, partes sociais,
+  criptoativos —, considera-se com opção pelo englobamento quando qualquer sub-grupo com
+  rendimento estiver de facto englobado). **Correção
   (regime transitório do RNH, taxa de 20% nacional):** uma
   pesquisa datada anterior tinha confirmado que a taxa fixa de 20% para atividades de
   elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) está "(Revogado.)" na redação

@@ -1265,9 +1265,38 @@
   // próprio Anexo L (quando aplicável), pelo que o emparelhamento com o respetivo Anexo J é
   // feito pelo chamador (um par por titular) — já não é preciso verificar a correspondência
   // de titulares aqui.
-  function calcularIsencaoAnexoLEstrangeiro(anexoL) {
+  function calcularIsencaoAnexoLEstrangeiro(anexoL, anexoJCategoriaE, anexoJCategoriaF, anexoJCategoriaG) {
     const l = anexoL || {};
-    const isento = l.regime === "RNH" || l.regime === "IFICI";
+    const isentoRegime = l.regime === "RNH" || l.regime === "IFICI";
+    // **Correção**: a isenção da Categoria E/F/G (ver nota acima) não é obrigatória — o
+    // art.º 81.º, n.º 8 (redação então em vigor), deixa o titular optar pelo método do
+    // crédito de imposto em vez da isenção, desde que, nesse caso, englobe o rendimento
+    // (Quadro 7B do Anexo J para a Categoria F, Quadro 8B para a Categoria E, Quadro 9.2C/
+    // 9.4B para a Categoria G — já lidos em `processarAnexoJCategoriaE/F/G`, que já tributam
+    // corretamente cada categoria consoante essa opção quando o regime não é RNH/IFICI). A
+    // isenção automática só se aplica, portanto, quando o titular NÃO tiver optado pelo
+    // englobamento dessa categoria — confirmado com um exemplo real em que um titular RNH
+    // optou explicitamente pelo englobamento de um ganho com criptoativos (Quadro 9.4B) em
+    // vez de usufruir da isenção: tratá-lo como isento só por o regime ser RNH (o que esta
+    // aplicação fazia antes desta correção) inflacionava o Rendimento Global ao incluir um
+    // ganho que, na realidade, já tinha sido corretamente excluído da isenção pelo próprio
+    // titular. A Categoria G tem vários sub-grupos, cada um com a sua própria opção (os de
+    // englobamento obrigatório — imóveis/outros incrementos obrigatórios, Quadro 9.1 — nunca
+    // têm opção, estão sempre englobados); considera-se que há opção pelo englobamento desta
+    // categoria, para efeitos de desligar a isenção automática, sempre que haja rendimento de
+    // qualquer sub-grupo que esteja, de facto, englobado.
+    const optouEnglobamentoE = !!(anexoJCategoriaE && anexoJCategoriaE.optaEnglobamento);
+    const optouEnglobamentoF = !!(anexoJCategoriaF && anexoJCategoriaF.optaEnglobamento);
+    const g = anexoJCategoriaG || {};
+    const optouEnglobamentoG = (g.obrigatorio && g.obrigatorio.rendimentoLiquido > 0.005) ||
+      !!(g.opcional && g.opcional.englobado && g.opcional.rendimentoLiquido > 0.005) ||
+      !!(g.cripto && g.cripto.englobado && g.cripto.rendimentoLiquido > 0.005);
+
+    const isentoAH = isentoRegime;
+    const isentoB = isentoRegime;
+    const isentoE = isentoRegime && !optouEnglobamentoE;
+    const isentoF = isentoRegime && !optouEnglobamentoF;
+    const isentoG = isentoRegime && !optouEnglobamentoG;
     // No RNH (regime transitório), a isenção das Categorias E/F/G está excluída do
     // englobamento obrigatório para determinação da taxa pelo próprio art.º 81.º, n.º 7, na
     // redação então em vigor ("...com exceção dos previstos nas alíneas c) a e) do n.º 1 e no
@@ -1276,12 +1305,9 @@
     // rendimento (ao contrário da A/B/H, que não têm essa exceção e continuam isentas COM
     // progressividade). O IFICI (art.º 81.º, n.º 4, redação atual) não tem esta exceção — a
     // isenção da Cat. E/F/G do IFICI entra sempre na taxa (isenção com progressividade), tal
-    // como a A/B/H nos dois regimes. Confirmado com um exemplo real: sem esta distinção, um
-    // rendimento de Categoria E do estrangeiro elevava artificialmente a taxa aplicada ao
-    // resto do rendimento coletável (isenção "com progressividade" aplicada onde a lei prevê
-    // isenção limpa).
+    // como a A/B/H nos dois regimes.
     const semProgressividadeEFG = l.regime === "RNH";
-    return { isentoAH: isento, isentoB: isento, isentoF: isento, isentoE: isento, isentoG: isento, semProgressividadeEFG };
+    return { isentoAH, isentoB, isentoF, isentoE, isentoG, semProgressividadeEFG };
   }
 
   // Art.º 78.º-A do CIRS — ver nota em `deducaoDependentes` nos parâmetros. Ordena-se por
@@ -1321,7 +1347,7 @@
     const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
     const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
     const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
-    const isencaoAnexoL = calcularIsencaoAnexoLEstrangeiro(anexoL);
+    const isencaoAnexoL = calcularIsencaoAnexoLEstrangeiro(anexoL, anexoJCategoriaE, anexoJCategoriaF, anexoJCategoriaG);
     return { titular, anexoL, anexoJCategoriaAH, anexoJCategoriaB, anexoJCategoriaF, anexoJCategoriaE, anexoJCategoriaG, isencaoAnexoL };
   }
 
