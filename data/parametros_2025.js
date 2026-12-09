@@ -33,6 +33,19 @@ const PARAMETROS_2025 = {
     { ate: 83696, taxa: 0.446 },
     { ate: null,  taxa: 0.48  }
   ],
+  // Art.º 68.º-A do CIRS (taxa adicional de solidariedade), sem alterações desde 2016-03-31
+  // (mesmos limiares usados há anos — ver também `exResidentesCategoriaA.limiteExclusao`,
+  // que cita o mesmo 1.º escalão de €250.000). Incide sobre o rendimento coletável que
+  // exceda €80.000 (2,5%) e, acima de €250.000, mais 5% sobre o excedente. Em tributação
+  // conjunta, aplica-se a metade do rendimento coletável e multiplica-se o resultado por 2
+  // (n.º 3) — não ao quociente familiar completo (por dependentes), só à divisão por 2 da
+  // tributação conjunta.
+  taxaAdicionalSolidariedade: {
+    limiar: 80000,
+    limiarSuperior: 250000,
+    taxaIntermedia: 0.025,
+    taxaSuperior: 0.05
+  },
   // Art.º 25.º, n.º 1, al. a) e n.º 2, do CIRS: 8,54×IAS (= 4462,15€ em 2025), ou as
   // contribuições obrigatórias para segurança social/subsistemas de saúde se excederem
   // esse valor — por cada titular que tenha rendimentos de Categoria A.

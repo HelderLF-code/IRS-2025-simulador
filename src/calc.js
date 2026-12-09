@@ -1073,6 +1073,76 @@
       coletaBruta: semDependentes.coletaBruta - reducaoLimitada, taxaMedia: comDependentes.taxaMedia };
   }
 
+  // Art.º 70.º do CIRS — Mínimo de existência: abate ao rendimento coletável, por titular,
+  // quando os rendimentos brutos desse titular forem predominantemente de trabalho
+  // dependente, de atividades da tabela do art.º 151.º (exceto código 15) ou de pensões.
+  // **Simplificação importante**: só se calcula quando o agregado não tiver nenhum
+  // rendimento de Categoria E/F/G/H (nacional) — estas categorias não têm titular próprio
+  // nesta aplicação (`categoriaE`/`categoriaG*`/`categoriaH` são calculadas ao nível do
+  // agregado, não por sujeito passivo), pelo que não é possível apurar com confiança a
+  // "predominância" exigida pela norma quando existem; nesses casos o abatimento fica a
+  // zero (nunca concede um abatimento indevido, só pode deixar de conceder um devido). Caso
+  // contrário, usa-se a soma bruta de Categoria A/H (nacional + Anexo J) e B (regime
+  // simplificado, nacional + Anexo J) de cada titular como "rendimentos brutos" do n.º 5,
+  // al. a). **A fórmula do n.º 2/3 tem parênteses que se perderam na consolidação em texto
+  // simples do artigo** (originalmente uma fração/tabela) — a leitura adotada abaixo (em
+  // particular o cálculo de "L") é a que faz "L" ficar acima do valor de referência, como a
+  // estrutura da norma exige, mas não está confirmada contra a fórmula simplificada que a
+  // própria AT publica todos os anos (n.º 6) — a confirmar antes de uso real sempre que este
+  // abatimento for diferente de zero.
+  function calcularAbatimentoMinimoExistencia(agregado, temOutrasCategorias, brutosPorTitular, deducoesEspecificasPorTitular, parametros) {
+    if (temOutrasCategorias) return { aplicavel: false, porTitular: {}, total: 0 };
+
+    const IAS = parametros.IAS;
+    const cfgGeraisFamiliares = parametros.deducoesArt78.geraisFamiliares;
+    const taxa1Escalao = parametros.escaloesIRS[0].taxa;
+    const limite1Escalao = parametros.escaloesIRS[0].ate;
+    const valorReferencia = Math.max(12180, 1.5 * 14 * IAS);
+    const limiteDespesasGerais = cfgGeraisFamiliares.limite;
+    const L = valorReferencia - (limiteDespesasGerais / (taxa1Escalao * 3.60)) + (limite1Escalao / 3.60);
+
+    const titulares = Object.keys(brutosPorTitular).filter(t => brutosPorTitular[t] > 0);
+    const somaRendimentosBrutos = titulares.reduce((acc, t) => acc + brutosPorTitular[t], 0);
+    const numSP = (agregado.tributacaoConjunta ? 2 : 1);
+
+    // N.º 4: não se aplica a nenhum titular se a soma ultrapassar 2,2×14×IAS por sujeito
+    // passivo (não modela a al. b), sobre rendimentos a taxas liberatórias, sem dado próprio).
+    if (somaRendimentosBrutos > 2.2 * 14 * IAS * numSP) return { aplicavel: false, porTitular: {}, total: 0 };
+
+    const porTitular = {};
+    let total = 0;
+    titulares.forEach(t => {
+      const rendimentosBrutos = brutosPorTitular[t];
+      const deducaoEspecifica = deducoesEspecificasPorTitular[t] || 0;
+      let abatimento;
+      if (rendimentosBrutos <= valorReferencia) {
+        abatimento = valorReferencia - (deducaoEspecifica + limiteDespesasGerais / taxa1Escalao);
+      } else if (rendimentosBrutos <= L) {
+        abatimento = (valorReferencia - 2.60 * (rendimentosBrutos - valorReferencia)) - (deducaoEspecifica + limiteDespesasGerais / taxa1Escalao);
+      } else {
+        abatimento = (L - limite1Escalao - 1.35 * (rendimentosBrutos - L)) - deducaoEspecifica;
+      }
+      abatimento = Math.min(Math.max(0, abatimento), Math.max(0, rendimentosBrutos - deducaoEspecifica));
+      porTitular[t] = abatimento;
+      total += abatimento;
+    });
+    return { aplicavel: true, porTitular, total };
+  }
+
+  // Art.º 68.º-A do CIRS — taxa adicional de solidariedade: incide sobre o rendimento
+  // coletável que exceda €80.000 (2,5%) e, acima de €250.000, mais 5% sobre esse excedente.
+  // Em tributação conjunta (n.º 3), aplica-se a metade do rendimento coletável e duplica-se
+  // o resultado — não ao quociente familiar completo (por dependentes), só à divisão por 2.
+  function calcularTaxaAdicionalSolidariedade(rendimentoColetavel, tributacaoConjunta, parametros) {
+    const cfg = parametros.taxaAdicionalSolidariedade;
+    const divisor = tributacaoConjunta ? 2 : 1;
+    const base = rendimentoColetavel / divisor;
+    const fatiaIntermedia = Math.min(Math.max(0, base - cfg.limiar), cfg.limiarSuperior - cfg.limiar);
+    const fatiaSuperior = Math.max(0, base - cfg.limiarSuperior);
+    const taxa = (fatiaIntermedia * cfg.taxaIntermedia + fatiaSuperior * cfg.taxaSuperior) * divisor;
+    return { fatiaIntermedia: fatiaIntermedia * divisor, fatiaSuperior: fatiaSuperior * divisor, taxa };
+  }
+
   // Anexo L — IFICI (art.º 58.º-A do EBF): taxa especial de 20% sobre o rendimento líquido das
   // Categorias A e B auferido no âmbito da atividade qualificada, com opção pelo englobamento
   // (Quadro 7). Os Quadros 4A/4B do Anexo L são um cruzamento informativo — os montantes já
@@ -1257,7 +1327,7 @@
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: 0.20 });
   }
 
-  function calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros }) {
+  function calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, despesasAtividadeCategoriaB, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
@@ -1266,17 +1336,20 @@
     // empresarial/profissional própria — confirmado com um exemplo real em que ambos tinham
     // o seu próprio <AnexoB>). `anexoBPorTitular` é a forma multi-titular (um por sujeito
     // passivo); quando ausente, cai-se para a forma singular antiga (`anexoB`, sempre
-    // tratada como titular A), para compatibilidade com código e testes existentes. As
-    // despesas de e-fatura só têm, nesta aplicação, uma secção própria na interface (a do
-    // titular A) — ao segundo titular (só chega por importação, sem interface própria para
-    // as suas despesas ainda) aplica-se 0, o que pode sobrestimar ligeiramente o seu
-    // "acréscimo ao rendimento" (art.º 31.º, n.º 13) por falta de despesas comprovadas;
-    // nunca subestima o imposto apurado.
+    // tratada como titular A), para compatibilidade com código e testes existentes.
+    // `despesasAtividadeCategoriaB` ({A, B}, opcional) são as despesas afetas à própria
+    // atividade de cada titular (coluna "Outras despesas" da "Verificação das despesas da
+    // categoria B" da AT) — separadas das despesas gerais e familiares (`despesasEFatura`,
+    // só para a dedução do art.º 78.º): servem apenas para o mínimo de despesas/acréscimo ao
+    // rendimento da Categoria B (art.º 31.º, n.º 13) de cada titular. Sem este valor para um
+    // titular, assume-se 0, o que pode sobrestimar ligeiramente o seu acréscimo ao
+    // rendimento por falta de despesas comprovadas; nunca subestima o imposto apurado.
     const anexosB = anexoBPorTitular || { A: anexoB };
+    const despesasAtividadePorTitular = despesasAtividadeCategoriaB || {};
     const categoriaBPreJovemPorTitular = {};
     ["A", "B"].forEach(t => {
       if (!anexosB[t]) return;
-      const despesasDoTitular = t === "A" ? deducoesArt78.totalDespesas : 0;
+      const despesasDoTitular = Number(despesasAtividadePorTitular[t]) || 0;
       categoriaBPreJovemPorTitular[t] = calcularRendimentoCategoriaB(anexosB[t], despesasDoTitular, anexoA.regimesEspeciais, parametros, t);
     });
 
@@ -1406,8 +1479,37 @@
       : 0);
     const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;
 
+    // Perdas a recuperar (prejuízos fiscais de anos anteriores, Categoria B/F/G — sem
+    // histórico de anos anteriores nesta aplicação, por isso um valor manual, inserido pelo
+    // utilizador) e abatimento por mínimo de existência (art.º 70.º, ver
+    // `calcularAbatimentoMinimoExistencia` para as simplificações assumidas) reduzem
+    // diretamente o rendimento coletável, antes do quociente familiar e dos escalões —
+    // replica as linhas 3 e 4 da Demonstração de Liquidação da AT.
+    const perdasARecuperar = Math.max(0, Number(agregado.perdasARecuperar) || 0);
+    const temOutrasCategoriasParaMinimoExistencia = categoriaE.rendimentoBrutoTaxasEspeciais > 0.005 ||
+      categoriaE.rendimentoBrutoTaxasLiberatorias > 0.005 ||
+      (categoriaG.detalhe || []).length > 0 || (categoriaGQuadro07.detalhe || []).length > 0 ||
+      (categoriaGMobiliaria.partesSociais.detalhe || []).length > 0 ||
+      (categoriaGMobiliaria.criptoativos.detalheA || []).length > 0 || (categoriaGMobiliaria.criptoativos.detalheB || []).length > 0 ||
+      Math.abs(categoriaGMobiliaria.outros.saldoQ06 || 0) > 0.005 || Math.abs(categoriaGMobiliaria.outros.saldoQ08 || 0) > 0.005 ||
+      Math.abs(categoriaGMobiliaria.outros.saldoQ10 || 0) > 0.005 || Math.abs(categoriaGMobiliaria.outros.saldoQ11B || 0) > 0.005 ||
+      Math.abs(categoriaGMobiliaria.outros.saldoQ14 || 0) > 0.005 || exclusaoPropIntelectualH.somaMontante > 0.005;
+    const brutosPorTitularMinimoExistencia = {};
+    const deducoesEspecificasPorTitularMinimoExistencia = {};
+    ["A", "B"].forEach(t => {
+      const catA = categoriaA.porTitular[t] || { bruto: 0, deducaoEspecifica: 0 };
+      const catBT = categoriaBPorTitular[t];
+      const brutoB = catBT ? catBT.rendimentoBruto : 0;
+      const deducaoEspecificaB = catBT ? (catBT.rendimentoBruto - catBT.rendimentoTributavelBase + catBT.deducaoContribuicoes) : 0;
+      brutosPorTitularMinimoExistencia[t] = catA.bruto + brutoB;
+      deducoesEspecificasPorTitularMinimoExistencia[t] = catA.deducaoEspecifica + deducaoEspecificaB;
+    });
+    const abatimentoMinimoExistencia = calcularAbatimentoMinimoExistencia(
+      agregado, temOutrasCategoriasParaMinimoExistencia, brutosPorTitularMinimoExistencia, deducoesEspecificasPorTitularMinimoExistencia, parametros);
+    const rendimentoColetavelAjustado = Math.max(0, rendimentoColetavel - perdasARecuperar - abatimentoMinimoExistencia.total);
+
     const numDependentes = (agregado.dependentes || []).length;
-    const quocienteFamiliar = calcularQuocienteFamiliar(rendimentoColetavel, rendimentoIsentoTotal, agregado, numDependentes, parametros);
+    const quocienteFamiliar = calcularQuocienteFamiliar(rendimentoColetavelAjustado, rendimentoIsentoTotal, agregado, numDependentes, parametros);
     const divisor = quocienteFamiliar.divisorTotal;
     const coletaBruta = quocienteFamiliar.coletaBruta;
 
@@ -1415,13 +1517,24 @@
     const dedPensoesAlimentos = calcularDeducaoPensoesAlimentos(anexoH);
     const deducaoBeneficios = calcularDeducaoBeneficiosDeficiencia(anexoH, parametros);
     const dedColetaTotal = dedColetaDependentes + deducoesArt78.totalDeducao + dedPensoesAlimentos + deducaoBeneficios.totalDeducao;
+    const taxaAdicionalSolidariedade = calcularTaxaAdicionalSolidariedade(rendimentoColetavelAjustado, agregado.tributacaoConjunta, parametros);
+    // Nota sobre a linha 16 da Demonstração de Liquidação da AT ("Excesso em relação ao
+    // limite do quociente familiar", art.º 69.º, n.º 5): a AT mostra-a como uma linha à
+    // parte que soma de volta a diferença entre a redução teórica (sem limite) e a redução
+    // efetivamente aplicada (com limite). Esta aplicação já calcula `coletaBruta` com essa
+    // mesma redução limitada (`reducaoLimitada`, em vez de `reducaoBruta`, em
+    // `calcularQuocienteFamiliar`), pelo que o resultado líquido já está correto sem somar
+    // nada aqui — `quocienteFamiliar.reducaoBruta - quocienteFamiliar.reducaoLimitada` seria
+    // a mesma informação, só para exibição, não para somar de novo (evita contar a diferença
+    // duas vezes).
     // A coleta especial da Categoria E (taxas do art.º 72.º) e a da pensão de alimentos do
     // código 405 do Anexo A (art.º 72.º, n.º 9, quando não há opção pelo englobamento)
     // somam-se depois das deduções à coleta gerais — tal como as taxas liberatórias/
     // autónomas, não são reduzidas por elas.
     const coletaLiquidaAntesCredito = Math.max(0, coletaBruta - dedColetaTotal) + categoriaE.coletaEspecial + categoriaA.coletaEspecialPensaoAlimentos +
       ificiNacional.coletaEspecial + rnhNacional.coletaEspecial +
-      categoriaGMobiliaria.coletaEspecial + anexoJFColetaEspecial + anexoJEColetaEspecial + anexoJGColetaEspecial;
+      categoriaGMobiliaria.coletaEspecial + anexoJFColetaEspecial + anexoJEColetaEspecial + anexoJGColetaEspecial +
+      taxaAdicionalSolidariedade.taxa;
 
     // Art.º 81.º do CIRS: crédito de imposto por dupla tributação jurídica internacional —
     // ver `calcularCreditoImpostoEstrangeiro`. O rendimento líquido da Categoria A/H do
@@ -1447,16 +1560,33 @@
         { label: `Categoria G — partes sociais e outros incrementos${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: info.anexoJCategoriaG.opcional.englobado, taxaEspecial: info.anexoJCategoriaG.opcional.taxaEspecial },
         { label: `Categoria G — criptoativos${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: info.anexoJCategoriaG.cripto.englobado, taxaEspecial: info.anexoJCategoriaG.cripto.taxaEspecial });
     });
-    const creditoImposto = calcularCreditoImpostoEstrangeiro(entradasCredito, coletaBruta, rendimentoColetavel);
+    const creditoImposto = calcularCreditoImpostoEstrangeiro(entradasCredito, coletaBruta, rendimentoColetavelAjustado);
 
-    const coletaLiquida = Math.max(0, coletaLiquidaAntesCredito - creditoImposto.totalCredito);
+    // Benefício municipal (desconto de até 5% da coleta, tipicamente 3%, que cada município
+    // pode conceder aos seus residentes — Lei das Finanças Locais) e acréscimos à coleta
+    // (juros compensatórios/indemnizatórios de anos anteriores, entre outros) não têm forma
+    // de ser derivados nesta aplicação (dependem do município/ano ou de dados fora da
+    // declaração) — campos manuais, inseridos pelo utilizador (`agregado.beneficioMunicipalPercentagem`,
+    // `agregado.acrescimosColeta`), replicando as linhas 20 e 21 da Demonstração de
+    // Liquidação da AT.
+    const beneficioMunicipalPercentagem = Math.max(0, Math.min(1, Number(agregado.beneficioMunicipalPercentagem) || 0));
+    const beneficioMunicipal = coletaLiquidaAntesCredito * beneficioMunicipalPercentagem;
+    const acrescimosColeta = Math.max(0, Number(agregado.acrescimosColeta) || 0);
+
+    const coletaLiquida = Math.max(0, coletaLiquidaAntesCredito - creditoImposto.totalCredito - beneficioMunicipal) + acrescimosColeta;
 
     const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes +
       somarTitulares(info => info.anexoJCategoriaAH.retencoes) + somarTitulares(info => info.anexoJCategoriaB.retencoes) + somarTitulares(info => info.anexoJCategoriaE.retencoes);
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
     const retencoesTotais = retencoesFonte + pagamentosPorConta;
     const resultado = retencoesTotais - coletaLiquida; // positivo = reembolso, negativo = a pagar
-    const taxaEfetiva = rendimentoLiquido > 0 ? coletaLiquida / rendimentoLiquido : 0;
+    // Taxa efetiva de tributação = imposto apurado (convenção da AT: coleta líquida menos
+    // retenções/pagamentos por conta — o valor absoluto de `resultado`, que nesta aplicação
+    // tem a convenção oposta) a dividir pelo Rendimento Global, e não a coleta líquida a
+    // dividir pelo rendimento coletável (resultado semelhante quando não há retenções, mas
+    // difere sempre que houver, tal como na Demonstração de Liquidação da AT).
+    const impostoApurado = Math.abs(resultado);
+    const taxaEfetiva = rendimentoGlobal > 0 ? impostoApurado / rendimentoGlobal : 0;
 
     // Combinações dos resultados por titular num único objeto por categoria, para quem ainda
     // lê estes campos sem distinguir titulares (painel interno, carta ao cliente). `isentoX`
@@ -1559,6 +1689,9 @@
       rendimentoBruto: somaA.rendimentos + categoriaB.rendimentoBruto,
       rendimentoGlobal,
       rendimentoLiquido,
+      perdasARecuperar,
+      abatimentoMinimoExistencia,
+      rendimentoColetavel: rendimentoColetavelAjustado,
       divisorQuociente: divisor,
       coletaBruta,
       deducaoColetaDependentes: dedColetaDependentes,
@@ -1566,6 +1699,10 @@
       deducaoPensoesAlimentos: dedPensoesAlimentos,
       deducaoBeneficiosDeficiencia: deducaoBeneficios,
       deducaoColetaTotal: dedColetaTotal,
+      taxaAdicionalSolidariedade,
+      beneficioMunicipalPercentagem,
+      beneficioMunicipal,
+      acrescimosColeta,
       coletaLiquida,
       retencoesFonte,
       pagamentosPorConta,
@@ -1597,6 +1734,8 @@
     calcularCreditoImpostoEstrangeiro,
     calcularIsencaoComProgressividade,
     calcularQuocienteFamiliar,
+    calcularAbatimentoMinimoExistencia,
+    calcularTaxaAdicionalSolidariedade,
     processarAnexoLIFICINacional,
     processarAnexoLRNHNacional,
     calcularIsencaoAnexoLEstrangeiro,

@@ -20,6 +20,44 @@ regenerar o `simulador-irs.html`.
 
 ## Estado atual
 
+- **Linhas da Demonstração de Liquidação implementadas nesta ronda**: as seguintes linhas,
+  anteriormente marcadas "não modelado" no painel interno, passam a ter cálculo (ou campo
+  manual, quando a aplicação não tem como derivar o valor sozinha):
+  - **Despesas da Categoria B por titular, separadas do e-fatura geral**: até aqui, o único
+    campo de despesas (e-fatura "despesas gerais e familiares") era reutilizado tanto para a
+    dedução geral à coleta (art.º 78.º) como, por aproximação, para o mínimo de despesas da
+    Categoria B (art.º 31.º, n.º 13) — sem distinguir titular. Agora há um campo próprio,
+    por sujeito passivo, só para esse efeito ("Despesas (e-Fatura) — Deduções à Coleta" →
+    "Despesas afetas à atividade (Categoria B)"), espelhando a coluna "Outras despesas" da
+    tabela "Verificação das despesas da categoria B" da Demonstração de Liquidação da AT —
+    confirmado que a fórmula resultante bate certo com o "Acréscimo ao rendimento" real
+    quando se usa o valor da coluna "Despesas Calculadas" da AT (não o da coluna "Despesas
+    Declaradas" — são colunas diferentes: a AT recalcula a partir do e-fatura, não aceita
+    sempre o valor declarado pelo contribuinte).
+  - **Taxa efetiva de tributação**: corrigida de "coleta líquida ÷ rendimento coletável"
+    para "imposto apurado ÷ Rendimento Global" (como pedido), que só coincide com a fórmula
+    anterior quando não há retenções na fonte nem pagamentos por conta.
+  - **Taxa adicional de solidariedade (art.º 68.º-A)**: 2,5% sobre o rendimento coletável
+    entre €80.000 e €250.000, 5% acima disso; em tributação conjunta aplica-se a metade do
+    rendimento coletável e duplica-se o resultado (não ao quociente familiar completo, só à
+    divisão por 2 da tributação conjunta). Parâmetros sem alteração desde 2016, por isso sem
+    data-dependência adicional nesta aplicação (ano único, 2025).
+  - **Perdas a recuperar, Benefício Municipal e Acréscimos à coleta**: três campos manuais
+    novos no Rosto ("Ajustes manuais da liquidação") — nenhum tem forma de ser derivado
+    sozinho por esta aplicação (histórico de prejuízos fiscais de anos anteriores, decisão
+    do município do ano, ou valores apurados fora da declaração). Não fazem parte do XML.
+  - **Abatimento por mínimo de existência (art.º 70.º)**: implementado com uma simplificação
+    importante — só se calcula quando o agregado não tiver nenhum rendimento de Categoria
+    E/F/G/H (nacional), porque essas categorias não têm titular próprio nesta aplicação e a
+    norma exige apurar a "predominância" de rendimentos de trabalho/pensões por titular;
+    nesses casos o abatimento fica a zero (nunca concede um abatimento indevido, só pode
+    deixar de conceder um devido). Além disso, a fórmula dos n.ºs 2/3 do artigo perdeu os
+    parêntesis na consolidação em texto simples (originalmente uma fração/tabela) — a
+    leitura adotada é a que faz o valor "L" ficar coerente com a estrutura da norma, mas
+    **não está confirmada contra a fórmula simplificada que a própria AT publica todos os
+    anos** (n.º 6 do artigo) — por confirmar antes de usar num caso real em que este
+    abatimento não seja zero (não é o caso de nenhum exemplo real testado até agora, todos
+    com rendimento demasiado alto ou com Categoria E/F/G presente).
 - **Marcador visual de campos preenchidos**: qualquer input de texto/número/data ou select
   com um valor (não vazio, nem a opção "(não indicado)") fica com um contorno e fundo verde
   subtil, em todos os separadores. Atualiza-se em tempo real ao escrever/escolher (inclui

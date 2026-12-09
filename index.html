@@ -495,6 +495,20 @@ quadros, são preservados tal como estavam.</small></p>
 </div>
 </details>
 
+<details class="quadro"><summary>Ajustes manuais da liquidação <small class="hint">(opcional, só para o cálculo)</small></summary>
+<p class="aviso-topo">
+  Nenhum destes três campos faz parte do Modelo 3 (não há campo correspondente no XML) —
+  servem só para aproximar o cálculo da estimativa de dados que a aplicação não tem forma de
+  obter sozinha (histórico de anos anteriores, decisão do município, ou valores apurados
+  fora desta declaração).
+</p>
+<div class="row">
+  <div><label>Perdas a recuperar (€) <small class="hint">(prejuízos fiscais de anos anteriores — Cat. B/G)</small></label><input id="perdasARecuperar" type="number" step="0.01"></div>
+  <div><label>Benefício municipal (%) <small class="hint">(desconto de coleta do seu município — tipicamente 3%, até 5%)</small></label><input id="beneficioMunicipalPercentagem" type="number" step="0.01" min="0" max="5"></div>
+  <div><label>Acréscimos à coleta (€) <small class="hint">(juros compensatórios/indemnizatórios, etc.)</small></label><input id="acrescimosColeta" type="number" step="0.01"></div>
+</div>
+</details>
+
 <details class="quadro" open><summary>Dependentes <small class="hint">(opcional)</small></summary>
 <p class="aviso-topo">
   A "Idade em 31/12" só serve para o cálculo da estimativa (art.º 78.º-A do CIRS — não é um
@@ -1767,6 +1781,24 @@ retenção na fonte.</small></p>
     <div><label>Base para exigência de fatura / IVA dedutível (€)</label><input id="despesaExigenciaFatura" type="number" step="0.01"></div>
   </div>
 </fieldset>
+
+<details class="quadro" open><summary>Despesas afetas à atividade (Categoria B) — por sujeito passivo</summary>
+<p class="aviso-topo">
+  Diferente das despesas gerais e familiares acima: estas são as despesas ligadas à própria
+  atividade empresarial/profissional (coluna "Outras despesas" da tabela "Verificação das
+  despesas da categoria B" da nota de liquidação da AT), usadas apenas para calcular o
+  mínimo de despesas e o acréscimo ao rendimento da Categoria B (art.º 31.º, n.º 13, CIRS)
+  de cada titular — não entram na dedução geral à coleta (art.º 78.º). Cada titular tem o
+  seu próprio Anexo B (ver separador "Anexo B"), por isso tem também as suas próprias
+  despesas aqui.
+</p>
+<fieldset>
+  <div class="row">
+    <div><label>Sujeito passivo A (€)</label><input id="despesaAtividadeCategoriaBA" type="number" step="0.01"></div>
+    <div><label>Sujeito passivo B (€) <small class="hint">(só relevante se o titular B tiver o seu próprio Anexo B — importado, sem interface própria ainda)</small></label><input id="despesaAtividadeCategoriaBB" type="number" step="0.01"></div>
+  </div>
+</fieldset>
+</details>
 </div>
 
 <div class="painel" id="painel-anexoH">
@@ -2704,13 +2736,18 @@ indicares, assume-se o escalão mais baixo.</small></p>
       autonomasAnexoJF + autonomasAnexoJE + autonomasAnexoJG + autonomasIFICI + autonomasRNH;
 
     const linha1 = resultado.rendimentoLiquido + resultado.deducaoEspecifica;
-    const linha6 = resultado.rendimentoLiquido;
+    const linha3 = resultado.perdasARecuperar || 0;
+    const linha4 = (resultado.abatimentoMinimoExistencia && resultado.abatimentoMinimoExistencia.total) || 0;
+    const linha6 = resultado.rendimentoColetavel;
     const linha8 = (resultado.rendimentoIsentoEstrangeiro || {}).total || 0;
     const linha9 = linha6 + linha8;
     const linha11 = qf.coletaBrutaSemLimite || 0;
+    const linha15 = (resultado.taxaAdicionalSolidariedade && resultado.taxaAdicionalSolidariedade.taxa) || 0;
     const linha16 = (qf.reducaoBruta || 0) - (qf.reducaoLimitada || 0);
-    const linha18 = linha11 + linha16 + linha17;
+    const linha18 = linha11 + linha15 + linha16 + linha17;
     const linha19 = (resultado.deducaoColetaTotal || 0) + (creditoImposto.totalCredito || 0);
+    const linha20 = resultado.beneficioMunicipal || 0;
+    const linha21 = resultado.acrescimosColeta || 0;
     const linha22 = resultado.coletaLiquida;
     const linha25 = -resultado.resultado;
 
@@ -2726,8 +2763,8 @@ indicares, assume-se o escalão mais baixo.</small></p>
       <tbody>
       ${linhaDemonstracao(1, "RENDIMENTO GLOBAL", linha1, "reconstruído só com a dedução específica da Categoria A/H — ver nota de código")}
       ${linhaDemonstracao(2, "Deduções Específicas", resultado.deducaoEspecifica, "Categoria A/H apenas")}
-      ${linhaDemonstracao(3, "Perdas a recuperar", 0, "não modelado nesta aplicação")}
-      ${linhaDemonstracao(4, "Abatimento por mínimo de existência (art.º 70.º)", 0, "não modelado")}
+      ${linhaDemonstracao(3, "Perdas a recuperar", linha3, "campo manual — sem histórico de anos anteriores nesta aplicação")}
+      ${linhaDemonstracao(4, "Abatimento por mínimo de existência (art.º 70.º)", linha4, (resultado.abatimentoMinimoExistencia && !resultado.abatimentoMinimoExistencia.aplicavel) ? "não aplicável (agregado com Categoria E/F/G/H, limite de rendimentos excedido, ou sem rendimentos predominantemente de trabalho/pensões) — ver nota de código sobre simplificações assumidas" : "fórmula com parêntesis reconstruídos a partir do texto do art.º 70.º — por confirmar contra a fórmula simplificada que a AT publica todos os anos, antes de usar com um caso real em que este abatimento não seja zero")}
       ${linhaDemonstracao(5, "Deduções ao rendimento", 0, "não modelado em separado — propriedade intelectual do Anexo H já refletida nas linhas 1/6")}
       ${linhaDemonstracao(6, "RENDIMENTO COLETÁVEL", linha6)}
       ${linhaDemonstracao(7, "Quociente rendimentos anos anteriores (art.º 74.º)", 0, "não modelado")}
@@ -2738,13 +2775,13 @@ indicares, assume-se o escalão mais baixo.</small></p>
       ${linhaDemonstracao(12, "Parcela a abater", 0, "não aplicável — método desta aplicação não usa parcela a abater")}
       ${linhaDemonstracao(13, "Imposto correspondente a rendimentos de anos anteriores", 0, "não modelado")}
       ${linhaDemonstracao(14, "Imposto correspondente a rendimentos isentos", 0, "já refletido na taxa média da linha 10, não como dedução à parte")}
-      ${linhaDemonstracao(15, "Taxa adicional de solidariedade (art.º 68.º-A)", 0, "não modelado")}
+      ${linhaDemonstracao(15, "Taxa adicional de solidariedade (art.º 68.º-A)", linha15, "2,5% entre €80.000 e €250.000, 5% acima, sobre metade do rendimento coletável em tributação conjunta (x2)")}
       ${linhaDemonstracao(16, "Excesso em relação ao limite do quociente familiar", linha16, "art.º 69.º, n.º 5")}
       ${linhaDemonstracao(17, "Imposto relativo a tributações autónomas", linha17, "Cat. E, G mobiliária, pensão de alimentos, Anexo J F/E/G, IFICI — fora de englobamento/isenção")}
       ${linhaDemonstracao(18, "COLETA TOTAL", linha18)}
       ${linhaDemonstracao(19, "Deduções à coleta", linha19, "inclui o crédito de imposto por dupla tributação internacional, art.º 78.º, n.º 1, al. j)")}
-      ${linhaDemonstracao(20, "Benefício Municipal", 0, "não modelado")}
-      ${linhaDemonstracao(21, "Acréscimos à coleta", 0, "não modelado")}
+      ${linhaDemonstracao(20, "Benefício Municipal", linha20, `campo manual — ${((resultado.beneficioMunicipalPercentagem || 0) * 100).toFixed(2)}% da coleta`)}
+      ${linhaDemonstracao(21, "Acréscimos à coleta", linha21, "campo manual")}
       ${linhaDemonstracao(22, "COLETA LÍQUIDA", linha22, linha18 - linha19 < 0 ? "nota: coleta bruta inferior às deduções — esta aplicação arredonda a zero antes de somar as tributações autónomas, podendo haver pequena discrepância face à fórmula literal nestes casos-limite" : undefined)}
       ${linhaDemonstracao(23, "Pagamentos por conta", resultado.pagamentosPorConta || 0)}
       ${linhaDemonstracao(24, "Retenções na fonte", resultado.retencoesFonte || 0)}
@@ -7464,6 +7501,16 @@ indicares, assume-se o escalão mais baixo.</small></p>
     };
   }
 
+  // Despesas afetas à atividade da Categoria B (regime simplificado, mínimo de despesas do
+  // art.º 31.º, n.º 13), por titular — separadas das despesas gerais e familiares acima, que
+  // só servem para a dedução à coleta do art.º 78.º.
+  function lerDespesasAtividadeCategoriaB() {
+    return {
+      A: Number(document.getElementById("despesaAtividadeCategoriaBA").value) || 0,
+      B: Number(document.getElementById("despesaAtividadeCategoriaBB").value) || 0
+    };
+  }
+
   window.atualizarQ11IVA = function () {
     const entidade = document.getElementById("q11Entidade").value;
     const ivaCheckbox = document.getElementById("q11IVA");
@@ -7603,7 +7650,15 @@ indicares, assume-se o escalão mais baixo.</small></p>
       associarIbanNif: document.getElementById("associarIbanNif").value || undefined,
       dependentes,
       quadro11: lerQuadro11Rosto(),
-      quadro13: lerQuadro13Rosto()
+      quadro13: lerQuadro13Rosto(),
+      // Ajustes manuais da liquidação (não fazem parte do Modelo 3 — não há campo no XML
+      // para nenhum deles): perdas a recuperar de anos anteriores, benefício municipal
+      // (desconto que alguns municípios concedem, tipicamente 3% da coleta) e acréscimos à
+      // coleta (juros compensatórios/indemnizatórios de anos anteriores, entre outros).
+      perdasARecuperar: Number(document.getElementById("perdasARecuperar").value) || undefined,
+      beneficioMunicipalPercentagem: document.getElementById("beneficioMunicipalPercentagem").value
+        ? Number(document.getElementById("beneficioMunicipalPercentagem").value) / 100 : undefined,
+      acrescimosColeta: Number(document.getElementById("acrescimosColeta").value) || undefined
     };
   }
 
@@ -7656,12 +7711,13 @@ indicares, assume-se o escalão mais baixo.</small></p>
     flushAnexoJAtivo();
     flushAnexoLAtivo();
     const despesasEFatura = lerDespesasEFatura();
+    const despesasAtividadeCategoriaB = lerDespesasAtividadeCategoriaB();
     // O titular B do Anexo B (quando existe um segundo <AnexoB> próprio na declaração
     // importada) não tem interface de edição própria ainda — fica preservado tal como veio
     // e entra no cálculo através de `anexoBPorTitular.B`, ao lado do Anexo B editável
     // (sempre tratado como titular A).
     const anexoBPorTitular = { A: anexoB, B: dadosPreservados.anexoBTitularB };
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, despesasAtividadeCategoriaB, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;
