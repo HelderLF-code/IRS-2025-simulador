@@ -1158,24 +1158,45 @@
     };
   }
 
-  // Anexo L — isenção dos rendimentos do estrangeiro (Anexo J) por titular: RNH (art.º 81.º,
-  // n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório, aplicado de forma
-  // simplificada e incondicional, confiando na elegibilidade declarada pelo utilizador, sem
-  // verificar as condições de tributação no outro Estado por convenção) cobre só os Quadros
-  // 5A/5B do Anexo L — Categorias A/B (trabalho dependente/empresarial, Anexo J Quadros 4/6) e
-  // H (pensões, já incluída no mesmo motor "AH"); não cobre as Categorias E/F/G (sem Quadro
-  // próprio no Anexo L para RNH). IFICI (art.º 81.º, n.º 4, redação atual) cobre todas as
-  // Categorias A/B/E/F/G do estrangeiro, sem exigir ligação à atividade qualificada no texto
-  // da norma — como o Anexo L não tem tabela de cruzamento para o rendimento do estrangeiro do
-  // IFICI, trata-se todo o Anexo J do titular correspondente como isento. Cada titular tem o
-  // seu próprio Anexo L (quando aplicável), pelo que o emparelhamento com o respetivo Anexo J
-  // é feito pelo chamador (um par por titular) — já não é preciso verificar a correspondência
+  // Anexo L — isenção dos rendimentos do estrangeiro (Anexo J) por titular: RNH, regime
+  // transitório (art.º 81.º, n.ºs 4/5/6, na redação em vigor até 2019-10-01, preservada pelo
+  // art.º 329.º, n.º 2, da Lei n.º 2/2020 para quem já estivesse inscrito como RNH à data —
+  // aplicado de forma simplificada e incondicional, confiando na elegibilidade declarada pelo
+  // utilizador, sem verificar as condições de tributação no outro Estado por convenção, à
+  // semelhança do que já se fazia para a Categoria A/H e B). **Correção**: esta isenção
+  // cobre TAMBÉM as Categorias E, F e G do estrangeiro (n.º 5 do art.º 81.º, redação então em
+  // vigor — "...bem como das categorias E, F e G, aplica-se o método da isenção..."), não só
+  // a A/B/H como se assumia antes (erradamente, por o Anexo L não ter um quadro de
+  // cruzamento próprio para E/F/G equivalente ao Quadro 5A/5B — a ausência desse quadro não
+  // significa que a lei não preveja a isenção, só que a AT não disponibiliza campo para a
+  // "declarar" there; trata-se, tal como a A/B, a simples existência do regime "RNH" como
+  // prova suficiente). Confirmado com um exemplo real: sem esta correção, um rendimento de
+  // Categoria E do estrangeiro de um titular RNH era tributado à taxa autónoma de 28% em vez
+  // de isento com progressividade, inflacionando artificialmente o imposto apurado.
+  // IFICI (art.º 81.º, n.º 4, redação atual) cobre todas as Categorias A/B/E/F/G do
+  // estrangeiro, sem exigir ligação à atividade qualificada no texto da norma — como o Anexo
+  // L também não tem tabela de cruzamento própria para o rendimento do estrangeiro do IFICI,
+  // trata-se todo o Anexo J do titular correspondente como isento. Cada titular tem o seu
+  // próprio Anexo L (quando aplicável), pelo que o emparelhamento com o respetivo Anexo J é
+  // feito pelo chamador (um par por titular) — já não é preciso verificar a correspondência
   // de titulares aqui.
   function calcularIsencaoAnexoLEstrangeiro(anexoL) {
     const l = anexoL || {};
-    const isentoAH = l.regime === "RNH" || l.regime === "IFICI";
-    const isentoEFG = l.regime === "IFICI";
-    return { isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
+    const isento = l.regime === "RNH" || l.regime === "IFICI";
+    // No RNH (regime transitório), a isenção das Categorias E/F/G está excluída do
+    // englobamento obrigatório para determinação da taxa pelo próprio art.º 81.º, n.º 7, na
+    // redação então em vigor ("...com exceção dos previstos nas alíneas c) a e) do n.º 1 e no
+    // n.º 6 do artigo 72.º" — rendimentos de capitais, mais-valias e prediais, exatamente as
+    // Categorias E/F/G): isenção limpa, sem qualquer efeito na taxa aplicada ao resto do
+    // rendimento (ao contrário da A/B/H, que não têm essa exceção e continuam isentas COM
+    // progressividade). O IFICI (art.º 81.º, n.º 4, redação atual) não tem esta exceção — a
+    // isenção da Cat. E/F/G do IFICI entra sempre na taxa (isenção com progressividade), tal
+    // como a A/B/H nos dois regimes. Confirmado com um exemplo real: sem esta distinção, um
+    // rendimento de Categoria E do estrangeiro elevava artificialmente a taxa aplicada ao
+    // resto do rendimento coletável (isenção "com progressividade" aplicada onde a lei prevê
+    // isenção limpa).
+    const semProgressividadeEFG = l.regime === "RNH";
+    return { isentoAH: isento, isentoB: isento, isentoF: isento, isentoE: isento, isentoG: isento, semProgressividadeEFG };
   }
 
   // Art.º 78.º-A do CIRS — ver nota em `deducaoDependentes` nos parâmetros. Ordena-se por
@@ -1369,16 +1390,18 @@
     // progressividade — ver `calcularIsencaoComProgressividade`). Aproxima-se o rendimento
     // líquido da Categoria A/H isenta pela mesma proporção líquido/bruto do respetivo titular
     // (já sem essa parcela, por não ter sido passada a `processarCategoriaA`) — a mesma
-    // proporção usada mais abaixo para o crédito de imposto quando não há isenção.
+    // proporção usada mais abaixo para o crédito de imposto quando não há isenção. A Categoria
+    // E/F/G isenta do RNH (`semProgressividadeEFG`, ver `calcularIsencaoAnexoLEstrangeiro`)
+    // fica de fora desta soma — isenção limpa, sem efeito na taxa.
     porTitularEstrangeiro.forEach(info => {
       const titularAH = categoriaA.porTitular[info.titular] || { bruto: 0, liquido: 0 };
       info.fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
     });
     const rendimentoIsentoAH = somarTitulares(info => info.isencaoAnexoL.isentoAH ? info.anexoJCategoriaAH.bruto * info.fatorLiquidoAH : 0);
     const rendimentoIsentoB = somarTitulares(info => info.isencaoAnexoL.isentoB ? info.anexoJCategoriaB.rendimentoTributavel : 0);
-    const rendimentoIsentoF = somarTitulares(info => info.isencaoAnexoL.isentoF ? info.anexoJCategoriaF.rendimentoLiquido : 0);
-    const rendimentoIsentoE = somarTitulares(info => info.isencaoAnexoL.isentoE ? info.anexoJCategoriaE.rendimentoBruto : 0);
-    const rendimentoIsentoG = somarTitulares(info => info.isencaoAnexoL.isentoG
+    const rendimentoIsentoF = somarTitulares(info => (info.isencaoAnexoL.isentoF && !info.isencaoAnexoL.semProgressividadeEFG) ? info.anexoJCategoriaF.rendimentoLiquido : 0);
+    const rendimentoIsentoE = somarTitulares(info => (info.isencaoAnexoL.isentoE && !info.isencaoAnexoL.semProgressividadeEFG) ? info.anexoJCategoriaE.rendimentoBruto : 0);
+    const rendimentoIsentoG = somarTitulares(info => (info.isencaoAnexoL.isentoG && !info.isencaoAnexoL.semProgressividadeEFG)
       ? info.anexoJCategoriaG.obrigatorio.rendimentoLiquido + info.anexoJCategoriaG.opcional.rendimentoLiquido + info.anexoJCategoriaG.cripto.rendimentoLiquido
       : 0);
     const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;

@@ -387,22 +387,40 @@ regenerar o `simulador-irs.html`.
   rendimento global a parte não englobada. (1-RNH) Mesmo cálculo, mas para o regime
   transitório do RNH (ver nota de correção abaixo), com a taxa de 20% do art.º 72.º, n.º 10,
   CIRS (redação em vigor até 2019-10-01) e a opção pelo englobamento no Quadro 6A, em vez do
-  Quadro 7 do IFICI. (2) Isenção com progressividade dos rendimentos
-  do estrangeiro (Anexo J) do titular correspondente — o rendimento isento não entra na
-  coleta, mas conta para a taxa aplicada ao resto do rendimento coletável, por uma
-  aproximação pela taxa média (técnica "exemption with progression" da OCDE, não a fórmula
-  mais intrincada do art.º 22.º, n.º 7, por risco de má implementação). Para RNH (art.º
-  81.º, n.ºs 4/5/6, na redação em vigor até 2019-10-01 — regime transitório), cobre apenas
-  as Categorias A/B/H (Quadros 5A/5B), de forma incondicional e confiando na elegibilidade
-  declarada pelo utilizador (sem verificar as condições de tributação no outro Estado por
-  convenção); as Categorias E/F/G continuam no percurso normal do Anexo J (crédito de
-  imposto). Para IFICI (art.º 81.º, n.º 4, redação atual), cobre as Categorias A/B/E/F/G —
-  como o texto da norma não exige ligação à atividade qualificada e o Anexo L não tem
-  tabela de cruzamento própria para o estrangeiro do IFICI, trata-se todo o Anexo J do
-  titular correspondente como isento. Em ambos os casos, a Categoria A/H isenta é excluída
+  Quadro 7 do IFICI. (2) Isenção dos rendimentos do estrangeiro (Anexo J) do titular
+  correspondente — o rendimento isento não entra na coleta. Para RNH (art.º 81.º, n.ºs
+  4/5/6, na redação em vigor até 2019-10-01 — regime transitório) e para IFICI (art.º 81.º,
+  n.º 4, redação atual), cobre as Categorias A/B/E/F/G, de forma incondicional e confiando
+  na elegibilidade declarada pelo utilizador (sem verificar as condições de tributação no
+  outro Estado por convenção) — como o Anexo L não tem tabela de cruzamento própria para o
+  estrangeiro do IFICI nem para a Categoria E/F/G do RNH, trata-se todo o Anexo J do
+  titular correspondente (ou só as Categorias A/B/H confirmadas pelo Quadro 5A/5B, no caso
+  do RNH) como isento, com base só no regime declarado. A Categoria A/H isenta é excluída
   da fusão com a Categoria A nacional desse titular (deixa de passar pelo 5.º parâmetro de
   `processarCategoriaA`) e as restantes categorias isentas ficam fora do englobamento, da
-  coleta especial e do crédito de imposto. **Correção (regime transitório do RNH):** uma
+  coleta especial e do crédito de imposto. **A Categoria A/B/H conta para a taxa aplicada
+  ao resto do rendimento coletável** (isenção *com* progressividade — aproximação pela taxa
+  média, técnica "exemption with progression" da OCDE, não a fórmula mais intrincada do
+  art.º 22.º, n.º 7, por risco de má implementação), em ambos os regimes. **A Categoria
+  E/F/G do RNH não conta** — isenção *sem* progressividade (ver "Correção" seguinte); a do
+  IFICI conta, tal como a A/B/H (o art.º 81.º, n.º 4, atual não tem a exceção que o RNH tem
+  nesta matéria). **Correção (Categoria E/F/G do RNH, regime transitório):** até aqui só a
+  Categoria A/B/H do RNH era tratada como isenta — a E/F/G seguia o percurso normal do
+  Anexo J (tributação autónoma às taxas do art.º 72.º, normalmente 28%/35%), por o Anexo L
+  não ter um quadro de cruzamento próprio para estas categorias (ao contrário do Quadro
+  5A/5B para A/B/H). Mas o n.º 5 do art.º 81.º, na redação então em vigor (preservada pelo
+  art.º 329.º, n.º 2, da Lei n.º 2/2020, tal como a taxa de 20% abaixo), aplica o método da
+  isenção também às Categorias E, F e G do RNH — confirmado por pesquisa datada do art.º
+  81.º a 2019-06-01. Corrigido para tratar as 3 categorias como isentas tal como a A/B/H,
+  mas com uma distinção adicional: o n.º 7 do mesmo artigo, nessa redação, exclui do
+  englobamento obrigatório para taxa precisamente "as alíneas c) a e) do n.º 1 e o n.º 6 do
+  artigo 72.º" — rendimentos de capitais, mais-valias e prediais (Categorias E/F/G) — pelo
+  que esta isenção não eleva a taxa do resto do rendimento (isenção *sem* progressividade,
+  ao contrário da A/B/H); confirmado com um exemplo real em que, sem esta distinção, um
+  rendimento de Categoria E do estrangeiro de um RNH inflacionava artificialmente o
+  imposto apurado (quer tributado a 28%, antes da 1.ª parte desta correção, quer isento
+  *com* progressividade, se a isenção não distinguisse a exceção do n.º 7). **Correção
+  (regime transitório do RNH, taxa de 20% nacional):** uma
   pesquisa datada anterior tinha confirmado que a taxa fixa de 20% para atividades de
   elevado valor acrescentado do RNH (art.º 72.º, n.º 10, CIRS) está "(Revogado.)" na redação
   atual/em vigor desde 2024-01-01 — mas essa redação só se aplica a quem se inscreveu como
