@@ -142,7 +142,7 @@ const L = {
     taxaEfetiva: taxa => `Taxa efetiva de tributação: ${taxa}`,
     despedidaFrase: "Ficamos ao dispor para qualquer esclarecimento adicional.",
     cumprimentos: "Com os melhores cumprimentos,",
-    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada com base nos elementos disponibilizados à data de ${data} e nos parâmetros fiscais aplicáveis aos rendimentos de ${ano} conhecidos nessa data. Não substitui a declaração de rendimentos a submeter no Portal das Finanças nem constitui, por si só, aconselhamento fiscal definitivo sobre a situação concreta do(s) destinatário(s) — eventuais alterações legislativas, a confirmação de elementos ainda em falta, ou factos não comunicados à data desta estimativa podem determinar um valor final diferente do aqui apurado.`
+    rodapeLegal: (data, ano) => `Esta estimativa foi elaborada em conformidade com a legislação fiscal portuguesa aplicável aos rendimentos de ${ano}, com base na informação e documentação que nos foi disponibilizada até ${data}. Tem natureza meramente indicativa — serve de bússola para o planeamento fiscal do(s) destinatário(s), não de veredicto definitivo — e a liquidação a emitir pela Autoridade Tributária poderá divergir do valor aqui apurado, nomeadamente por efeito de elementos entretanto conhecidos, de alterações legislativas supervenientes ou de critérios de interpretação adotados pela própria Autoridade Tributária.`
   },
   en: {
     imprimir: "Print / Save as PDF",
@@ -219,7 +219,7 @@ const L = {
     taxaEfetiva: taxa => `Effective tax rate: ${taxa}`,
     despedidaFrase: "We remain available for any further clarification.",
     cumprimentos: "Yours faithfully,",
-    rodapeLegal: (data, ano) => `This estimate was prepared on the basis of the information made available as of ${data} and the tax parameters applicable to ${ano} income known at that date. It does not replace the tax return to be filed with the Portuguese Tax Authority (Portal das Finanças) nor does it, by itself, constitute definitive tax advice on the recipient(s)' specific situation — subsequent legislative changes, the confirmation of information still outstanding, or facts not communicated as of the date of this estimate may result in a final amount different from the one calculated here.`
+    rodapeLegal: (data, ano) => `This estimate was prepared in accordance with Portuguese tax law applicable to ${ano} income, on the basis of the information and documentation made available to us up to ${data}. It is merely indicative in nature — serving as a compass for the recipient(s)' tax planning, not a final verdict — and the assessment ultimately issued by the Portuguese Tax Authority may differ from the amount calculated here, namely as a result of information that subsequently comes to light, later legislative changes, or interpretative criteria adopted by the Tax Authority itself.`
   },
   fr: {
     imprimir: "Imprimer / Enregistrer en PDF",
@@ -296,7 +296,7 @@ const L = {
     taxaEfetiva: taxa => `Taux d'imposition effectif : ${taxa}`,
     despedidaFrase: "Nous restons à votre disposition pour toute précision complémentaire.",
     cumprimentos: "Veuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées,",
-    rodapeLegal: (data, ano) => `Cette estimation a été établie sur la base des éléments communiqués à la date du ${data} et des paramètres fiscaux applicables aux revenus de ${ano} connus à cette date. Elle ne remplace pas la déclaration de revenus à soumettre sur le Portail des Finances (Portal das Finanças) et ne constitue pas, à elle seule, un conseil fiscal définitif sur la situation concrète du ou des destinataires — d'éventuelles modifications législatives, la confirmation d'éléments encore manquants, ou des faits non communiqués à la date de la présente estimation peuvent entraîner un montant final différent de celui ici calculé.`
+    rodapeLegal: (data, ano) => `La présente estimation a été établie conformément à la législation fiscale portugaise applicable aux revenus de ${ano}, sur la base des informations et de la documentation qui nous ont été communiquées jusqu'au ${data}. Elle revêt un caractère purement indicatif — une boussole pour la planification fiscale du ou des destinataires, non un verdict définitif — et l'avis d'imposition émis par l'Autorité fiscale portugaise pourra différer du montant ici calculé, notamment en raison d'éléments ultérieurement connus, de modifications législatives postérieures ou de critères d'interprétation retenus par l'Autorité fiscale elle-même.`
   }
 };
 

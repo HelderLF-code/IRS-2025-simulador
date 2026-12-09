@@ -664,6 +664,14 @@ regenerar o `simulador-irs.html`.
   por não terem equivalente direto, com glosa em inglês/francês nas linhas onde aparecem.
   Tradução cuidada mas não revista por um falante nativo de cada língua — convém que
   alguém do escritório confirme antes de enviar a um cliente real.
+  **Rodapé legal reescrito**: o aviso genérico anterior (focado em "não substitui a
+  declaração... nem constitui aconselhamento definitivo") deu lugar a um texto mais direto,
+  nas três línguas, que primeiro afirma a conformidade com a legislação fiscal portuguesa e
+  a base (informação/documentação disponibilizada até à data) em que assenta a estimativa, e
+  só depois esclarece a sua natureza indicativa — com a imagem de uma "bússola" para o
+  planeamento fiscal, em vez de um "veredicto definitivo" — e as razões pelas quais a
+  liquidação final da AT pode divergir (elementos entretanto conhecidos, alterações
+  legislativas supervenientes, critérios de interpretação da própria AT).
 - **Importação de XML**: permite carregar uma declaração já exportada do Portal das
   Finanças e continuar a trabalhar a partir dela, em vez de começar sempre em branco.
   Testado com round-trip perfeito (importar e voltar a exportar sem alterar nada dá
