@@ -4284,7 +4284,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
   // Dados de uma declaração importada que a interface ainda não sabe editar
   // diretamente (Anexos B/E/G/G1/H/J/L/SS, alguns quadros do Rosto, e secções
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
-  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
+  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
 
   // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
   // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
@@ -7656,7 +7656,12 @@ indicares, assume-se o escalão mais baixo.</small></p>
     flushAnexoJAtivo();
     flushAnexoLAtivo();
     const despesasEFatura = lerDespesasEFatura();
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
+    // O titular B do Anexo B (quando existe um segundo <AnexoB> próprio na declaração
+    // importada) não tem interface de edição própria ainda — fica preservado tal como veio
+    // e entra no cálculo através de `anexoBPorTitular.B`, ao lado do Anexo B editável
+    // (sempre tratado como titular A).
+    const anexoBPorTitular = { A: anexoB, B: dadosPreservados.anexoBTitularB };
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;
@@ -7775,6 +7780,14 @@ indicares, assume-se o escalão mais baixo.</small></p>
       anexoA: lerAnexoA(),
       anexoB: temAtividadeAnexoB(anexoBLido) ? anexoBLido : undefined,
       anexoBPassthrough: dadosPreservados.anexoBPassthrough,
+      anexoBPorTitular: {
+        A: temAtividadeAnexoB(anexoBLido) ? anexoBLido : undefined,
+        B: dadosPreservados.anexoBTitularB
+      },
+      anexoBPassthroughPorTitular: {
+        A: dadosPreservados.anexoBPassthrough,
+        B: dadosPreservados.anexoBPassthroughTitularB
+      },
       anexoE: lerAnexoE(),
       anexoG: lerAnexoG(),
       anexoGPassthrough: dadosPreservados.anexoGPassthrough,
@@ -8720,6 +8733,12 @@ indicares, assume-se o escalão mais baixo.</small></p>
         anexoBExtrasQ03,
         anexoBAtivo: !!dados.anexoBTemDados,
         anexoBPassthrough: dados.anexoBPassthrough || {},
+        // Segundo titular do Anexo B (um casal em que ambos têm atividade empresarial/
+        // profissional própria, cada um com o seu próprio <AnexoB>) — sem interface de
+        // edição própria ainda, fica preservado tal como veio e entra no cálculo (ver
+        // `window.calcular`/`window.exportarXML`).
+        anexoBTitularB: (dados.anexoBPorTitular && dados.anexoBPorTitular.B) || undefined,
+        anexoBPassthroughTitularB: (dados.anexoBPassthroughPorTitular && dados.anexoBPassthroughPorTitular.B) || {},
         anexoGPassthrough: dados.anexoGPassthrough || {},
         anexoHPassthrough: dados.anexoHPassthrough || {},
         anexoJPassthrough: dados.anexoJPassthrough || {},
@@ -8740,6 +8759,11 @@ indicares, assume-se o escalão mais baixo.</small></p>
         `${dados.agregado.dependentes.length} dependente(s), ${dados.anexoA.linhas.length} linha(s) no Anexo A` +
         (dados.anexoB ? `, ${(dados.anexoB.rendimentosBrutos || []).length} linha(s) no Anexo B` : "") +
         (dados.anexoH ? `, ${(dados.anexoH.pensoesAlimentos || []).length} pensão(ões) de alimentos no Anexo H` : "") + `.` +
+        (dadosPreservados.anexoBTitularB
+          ? `<br>Nota: o sujeito passivo B tem o seu próprio Anexo B nesta declaração — ` +
+            `os valores entram corretamente no cálculo, mas esta interface ainda só permite ver/editar o Anexo B de um titular (A); ` +
+            `o do titular B é mantido tal como veio ao reexportar.`
+          : "") +
         (quadrosBPreservados.length
           ? `<br>Nota: os quadros ${quadrosBPreservados.map(q => q.replace("Quadro", "")).join(", ")} do Anexo B ` +
             `têm dados que a aplicação ainda não sabe mostrar/editar — serão mantidos tal como estavam.`

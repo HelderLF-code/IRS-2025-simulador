@@ -1100,10 +1100,10 @@ function buildQuadro13AnexoB(q13, passAntes, passMeio, passDepois) {
   return `<Quadro13>${corpo}</Quadro13>`;
 }
 
-function buildAnexoB(model) {
+function buildAnexoB(model, titularNif, b, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const b = model.anexoB || {};
-  const pass = model.anexoBPassthrough || {};
+  b = b || {};
+  pass = pass || {};
   const campoC02 = tributacaoConjunta ? el("AnexoBq03C02", nifB) : "";
 
   const quadro01 = (b.regimeSimplificado || b.atoIsolado || b.naturezaProfComInd || b.naturezaAgricola)
@@ -1119,7 +1119,7 @@ function buildAnexoB(model) {
     el("AnexoBq03C01", nifA) +
     campoC02 +
     el("AnexoBq03B03", b.herancaIndivisa ? "S" : "N") +
-    el("AnexoBq03C05", b.nifTitular || nifA) +
+    el("AnexoBq03C05", b.nifTitular || titularNif) +
     (b.nifHerancaIndivisa ? el("AnexoBq03C06", b.nifHerancaIndivisa) : "") +
     (b.codigoAtividade ? el("AnexoBq03C07", b.codigoAtividade) : "") +
     (b.codigoCAEProf ? el("AnexoBq03C08", b.codigoCAEProf) : "") +
@@ -1201,7 +1201,7 @@ function buildAnexoB(model) {
   const quadros11a16Texto = quadros11a16.join("");
   const quadro18 = pass.Quadro18 || `<Quadro18/>`;
 
-  return `<AnexoB id="${esc(nifA)}">` +
+  return `<AnexoB id="${esc(titularNif)}">` +
     `<Quadro00/>` +
     quadro01 +
     `<Quadro02>${el("AnexoBq02C01", ano)}</Quadro02>` +
@@ -1217,6 +1217,22 @@ function buildAnexoB(model) {
     quadro17 +
     quadro18 +
     `</AnexoB>`;
+}
+
+// Gera um <AnexoB> por titular. `model.anexoBPorTitular` ({A, B}, cada um opcional) é a
+// forma multi-titular — um por sujeito passivo, como no XML real de um casal em que ambos
+// têm atividade empresarial/profissional própria; quando ausente, cai para a forma singular
+// antiga (`model.anexoB`/`model.anexoBPassthrough`, sempre tratada como titular A), para
+// compatibilidade com código e testes existentes. O titular A sai sempre (mesmo vazio, à
+// imagem do comportamento anterior e do Anexo J/L); o titular B só sai quando tiver dados
+// próprios.
+function buildAnexoBTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoBPorTitular || { A: model.anexoB };
+  const passPorTitular = model.anexoBPassthroughPorTitular || { A: model.anexoBPassthrough };
+  const partes = [buildAnexoB(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoB(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 // Quadros 4 (rendimentos isentos), 5 (propriedade intelectual isenta) e 6A/6B (pensões de
@@ -2015,7 +2031,7 @@ function buildModelo3XML(model) {
 
   if (model.incluirAnexosVazios !== false) {
     const pass = model.anexosPassthrough || {};
-    partes.push(buildAnexoB(model));
+    partes.push(buildAnexoBTodos(model));
     partes.push(buildAnexoE(model));
     partes.push(buildAnexoG(model));
     partes.push(pass.AnexoG1 || buildAnexoEsqueleto("AnexoG1", "AnexoG1", model, ["04", "05", "06", "07", "08"], true));

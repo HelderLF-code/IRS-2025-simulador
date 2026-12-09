@@ -3272,17 +3272,19 @@ if (typeof module !== "undefined" && module.exports) {
   // código e os regimes pessoais (deficiência, IRS Jovem — `regimesEspeciais.A`/`.B`), soma
   // a dedução específica própria de cada um (art.º 25.º, "por cada titular"), e trata a
   // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
-  // houver opção pelo englobamento. `irsJovemAnexoB` (opcional) identifica qual titular
-  // (A/B) é dono do Anexo B e o seu rendimento tributável pré-isenção, para combinar com o
-  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`. `estrangeiroAnexoJList`
-  // (opcional, um item por titular com Anexo J próprio) soma a cada titular o trabalho
-  // dependente e as pensões obtidos no estrangeiro (Anexo J, Quadros 4 e 5) — mesma dedução
+  // houver opção pelo englobamento. `irsJovemAnexoBPorTitular` (opcional, mapa {A, B}) traz
+  // o rendimento tributável de Categoria B de cada titular, pré-isenção, para combinar com o
+  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular` (agora que o Anexo B
+  // pode ter uma instância própria por titular, há potencialmente uma base por cada um, não
+  // só para o titular "dono" de um único Anexo B). `estrangeiroAnexoJList` (opcional, um
+  // item por titular com Anexo J próprio) soma a cada titular o trabalho dependente e as
+  // pensões obtidos no estrangeiro (Anexo J, Quadros 4 e 5) — mesma dedução
   // específica/exclusões do titular, já que a Categoria A e H nacionais partilham a mesma
   // dedução por natureza do rendimento.
-  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB, estrangeiroAnexoJList) {
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoBPorTitular, estrangeiroAnexoJList) {
     const re = regimesEspeciais || {};
     const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
-    const extB = irsJovemAnexoB || {};
+    const extB = irsJovemAnexoBPorTitular || {};
 
     (estrangeiroAnexoJList || []).forEach(extJ => {
       if (extJ && extJ.titular && porTitular[extJ.titular]) {
@@ -3291,8 +3293,8 @@ if (typeof module !== "undefined" && module.exports) {
       }
     });
 
-    const A = processarCategoriaATitular(porTitular.A, re.A, parametros, extB.titular === "A" ? extB.baseIrsJovemExterna : 0);
-    const B = processarCategoriaATitular(porTitular.B, re.B, parametros, extB.titular === "B" ? extB.baseIrsJovemExterna : 0);
+    const A = processarCategoriaATitular(porTitular.A, re.A, parametros, extB.A || 0);
+    const B = processarCategoriaATitular(porTitular.B, re.B, parametros, extB.B || 0);
     const D1 = processarCategoriaATitular(porTitular.D1, null, parametros);
 
     const rendimentoLiquido = A.liquido + B.liquido + D1.liquido;
@@ -3357,15 +3359,20 @@ if (typeof module !== "undefined" && module.exports) {
   //
   // Não cobre ainda a opção pelas regras da categoria A (Quadro 7A) nem as mais-valias dos
   // Quadros 8/9/10.
-  function calcularRendimentoCategoriaB(anexoB, despesasEFaturaTotal, regimesEspeciais, parametros) {
+  function calcularRendimentoCategoriaB(anexoB, despesasEFaturaTotal, regimesEspeciais, parametros, titularForcado) {
     const rendimentos = (anexoB && anexoB.rendimentosBrutos) || [];
     const coeficientes = parametros.coeficientesCategoriaB || {};
     const coeficienteOmissao = parametros.coeficienteOmissao ?? 1;
     const coeficientesComMinimoDespesas = parametros.coeficientesComMinimoDespesas || [];
     const coeficientesReduziveis = parametros.coeficientesReduziveisInicioAtividade || [];
 
+    // `rb.titular` só existe quando o Anexo B vem do formulário único da interface (seletor
+    // manual "a quem pertence esta atividade" — `anexoB.regimesEspeciais` nunca é preenchido
+    // ao importar um XML). Quando falta (importação, um `<AnexoB>` próprio por titular — ver
+    // `anexoBPorTitular` em `calcularEstimativa`), usa-se `titularForcado` (a chave A/B já
+    // atribuída pelo atributo "id" do XML), com "A" como última reserva.
     const rb = (anexoB && anexoB.regimesEspeciais) || {};
-    const titular = rb.titular === "B" ? "B" : "A";
+    const titular = (rb.titular === "A" || rb.titular === "B") ? rb.titular : (titularForcado || "A");
     const regimeTitular = (regimesEspeciais && regimesEspeciais[titular]) || {};
     const anoInicio = Number(rb.inicioAtividadeAno) || 0;
     const reducaoInicio = anoInicio === 1 ? 0.50 : anoInicio === 2 ? 0.25 : 0;
@@ -4218,11 +4225,13 @@ if (typeof module !== "undefined" && module.exports) {
   // Categorias A e B auferido no âmbito da atividade qualificada, com opção pelo englobamento
   // (Quadro 7). Os Quadros 4A/4B do Anexo L são um cruzamento informativo — os montantes já
   // estão incluídos, em bruto, nos Anexos A/B; aproxima-se o rendimento líquido qualificado
-  // pela mesma proporção líquido/bruto do titular (Categoria A, por titular) ou da atividade
-  // (Categoria B, só há uma por declaração nesta aplicação) a que pertencem, já que a dedução
-  // específica/coeficiente do regime simplificado não são discrimináveis por atividade dentro
-  // da mesma categoria. Sem efeito quando o regime não é "IFICI".
-  function processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros, titular) {
+  // pela mesma proporção líquido/bruto do titular (Categoria A) ou da atividade do MESMO
+  // titular (Categoria B — `categoriaBDoTitular` é já o resultado de `calcularRendimentoCategoriaB`
+  // para o Anexo B deste titular especificamente, não um valor combinado de ambos) a que
+  // pertencem, já que a dedução específica/coeficiente do regime simplificado não são
+  // discrimináveis por atividade dentro da mesma categoria. Sem efeito quando o regime não é
+  // "IFICI".
+  function processarAnexoLIFICINacional(anexoL, categoriaA, categoriaBDoTitular, parametros, titular) {
     const taxa = parametros.taxaIFICICategoriaAB ?? 0.20;
     const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
@@ -4236,8 +4245,8 @@ if (typeof module !== "undefined" && module.exports) {
     const fatorA = titularA.bruto > 0 ? titularA.liquido / titularA.bruto : 0;
     const liquidoA = brutoA * fatorA;
 
-    const fatorB = (categoriaB.titular === titular && categoriaB.rendimentoBruto > 0)
-      ? categoriaB.rendimentoTributavel / categoriaB.rendimentoBruto : 0;
+    const catB = categoriaBDoTitular || { rendimentoBruto: 0, rendimentoTributavel: 0 };
+    const fatorB = catB.rendimentoBruto > 0 ? catB.rendimentoTributavel / catB.rendimentoBruto : 0;
     const liquidoB = brutoB * fatorB;
 
     const q7 = l.quadro07 || {};
@@ -4267,7 +4276,7 @@ if (typeof module !== "undefined" && module.exports) {
   // quando o campo 09 estiver explicitamente assinalado. Mesma estrutura de cálculo que
   // `processarAnexoLIFICINacional` (Quadro 4, em vez do Quadro 7 do IFICI, para a opção
   // autónoma/englobamento).
-  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros, titular) {
+  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaBDoTitular, parametros, titular) {
     const taxa = parametros.taxaRNHCategoriaAB ?? 0.20;
     const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
@@ -4282,8 +4291,8 @@ if (typeof module !== "undefined" && module.exports) {
     const fatorA = titularA.bruto > 0 ? titularA.liquido / titularA.bruto : 0;
     const liquidoA = brutoA * fatorA;
 
-    const fatorB = (categoriaB.titular === titular && categoriaB.rendimentoBruto > 0)
-      ? categoriaB.rendimentoTributavel / categoriaB.rendimentoBruto : 0;
+    const catB = categoriaBDoTitular || { rendimentoBruto: 0, rendimentoTributavel: 0 };
+    const fatorB = catB.rendimentoBruto > 0 ? catB.rendimentoTributavel / catB.rendimentoBruto : 0;
     const liquidoB = brutoB * fatorB;
 
     const optaEnglobamentoA = q06.opcaoCatA === 2;
@@ -4375,11 +4384,28 @@ if (typeof module !== "undefined" && module.exports) {
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: 0.20 });
   }
 
-  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros }) {
+  function calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
-    const categoriaBPreJovem = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, anexoA.regimesEspeciais, parametros);
+
+    // Cada titular pode ter o seu próprio Anexo B (um casal em que ambos têm atividade
+    // empresarial/profissional própria — confirmado com um exemplo real em que ambos tinham
+    // o seu próprio <AnexoB>). `anexoBPorTitular` é a forma multi-titular (um por sujeito
+    // passivo); quando ausente, cai-se para a forma singular antiga (`anexoB`, sempre
+    // tratada como titular A), para compatibilidade com código e testes existentes. As
+    // despesas de e-fatura só têm, nesta aplicação, uma secção própria na interface (a do
+    // titular A) — ao segundo titular (só chega por importação, sem interface própria para
+    // as suas despesas ainda) aplica-se 0, o que pode sobrestimar ligeiramente o seu
+    // "acréscimo ao rendimento" (art.º 31.º, n.º 13) por falta de despesas comprovadas;
+    // nunca subestima o imposto apurado.
+    const anexosB = anexoBPorTitular || { A: anexoB };
+    const categoriaBPreJovemPorTitular = {};
+    ["A", "B"].forEach(t => {
+      if (!anexosB[t]) return;
+      const despesasDoTitular = t === "A" ? deducoesArt78.totalDespesas : 0;
+      categoriaBPreJovemPorTitular[t] = calcularRendimentoCategoriaB(anexosB[t], despesasDoTitular, anexoA.regimesEspeciais, parametros, t);
+    });
 
     const anexosJ = anexoJPorTitular || {};
     const anexosL = anexoLPorTitular || {};
@@ -4395,14 +4421,46 @@ if (typeof module !== "undefined" && module.exports) {
     // `calcularIsencaoAnexoLEstrangeiro`): quando aplicável à Categoria A/H, o rendimento do
     // Anexo J não entra na Categoria A nacional desse titular (não é passado a
     // `processarCategoriaA`).
+    const irsJovemAnexoBPorTitular = {
+      A: categoriaBPreJovemPorTitular.A ? categoriaBPreJovemPorTitular.A.tributavelPreJovem : 0,
+      B: categoriaBPreJovemPorTitular.B ? categoriaBPreJovemPorTitular.B.tributavelPreJovem : 0
+    };
     const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros,
-      { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem },
+      irsJovemAnexoBPorTitular,
       porTitularEstrangeiro.filter(info => !info.isencaoAnexoL.isentoAH).map(info => info.anexoJCategoriaAH));
-    const isencaoIrsJovemB = (categoriaA.porTitular[categoriaBPreJovem.titular] || {}).isencaoIrsJovemExterna || 0;
+
+    // Resultado da Categoria B, já com a isenção do IRS Jovem (dependente do limite
+    // combinado com a Categoria A do MESMO titular, por isso só se aplica depois de
+    // `processarCategoriaA`), por titular — e combinado (somado) num único objeto para quem
+    // ainda lê um só "categoriaB" sem distinguir titulares (painel interno, carta ao
+    // cliente, Rendimento Global). O imposto apurado já está sempre correto, por ser
+    // calculado por titular antes desta combinação.
+    const categoriaBPorTitular = {};
+    ["A", "B"].forEach(t => {
+      const pre = categoriaBPreJovemPorTitular[t];
+      if (!pre) return;
+      const isencaoIrsJovem = (categoriaA.porTitular[t] || {}).isencaoIrsJovemExterna || 0;
+      categoriaBPorTitular[t] = {
+        ...pre,
+        isencaoIrsJovem,
+        rendimentoTributavel: Math.max(0, pre.tributavelPreJovem - isencaoIrsJovem)
+      };
+    });
+    const titularesCategoriaB = ["A", "B"].filter(t => categoriaBPorTitular[t]);
+    const somarCategoriaB = campo => titularesCategoriaB.reduce((acc, t) => acc + (categoriaBPorTitular[t][campo] || 0), 0);
     const categoriaB = {
-      ...categoriaBPreJovem,
-      isencaoIrsJovem: isencaoIrsJovemB,
-      rendimentoTributavel: Math.max(0, categoriaBPreJovem.tributavelPreJovem - isencaoIrsJovemB)
+      rendimentoBruto: somarCategoriaB("rendimentoBruto"),
+      rendimentoTributavelBase: somarCategoriaB("rendimentoTributavelBase"),
+      acrescimoAoRendimento: somarCategoriaB("acrescimoAoRendimento"),
+      despesasCalculadas: somarCategoriaB("despesasCalculadas"),
+      valorMinimoDespesas: somarCategoriaB("valorMinimoDespesas"),
+      deducaoContribuicoes: somarCategoriaB("deducaoContribuicoes"),
+      exclusaoExResidente: somarCategoriaB("exclusaoExResidente"),
+      exclusaoDeficiencia: somarCategoriaB("exclusaoDeficiencia"),
+      isencaoIrsJovem: somarCategoriaB("isencaoIrsJovem"),
+      rendimentoTributavel: somarCategoriaB("rendimentoTributavel"),
+      retencoes: somarCategoriaB("retencoes"),
+      pagamentosPorConta: somarCategoriaB("pagamentosPorConta")
     };
     const categoriaE = calcularRendimentoCategoriaE(anexoE, parametros);
     const categoriaG = calcularSaldoQuadro4AnexoG(anexoG && anexoG.quadro04, anexoG && anexoG.quadro05, parametros);
@@ -4410,8 +4468,9 @@ if (typeof module !== "undefined" && module.exports) {
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
     porTitularEstrangeiro.forEach(info => {
-      info.ificiNacional = processarAnexoLIFICINacional(info.anexoL, categoriaA, categoriaB, parametros, info.titular);
-      info.rnhNacional = processarAnexoLRNHNacional(info.anexoL, categoriaA, categoriaB, parametros, info.titular);
+      const categoriaBDesteTitular = categoriaBPorTitular[info.titular];
+      info.ificiNacional = processarAnexoLIFICINacional(info.anexoL, categoriaA, categoriaBDesteTitular, parametros, info.titular);
+      info.rnhNacional = processarAnexoLRNHNacional(info.anexoL, categoriaA, categoriaBDesteTitular, parametros, info.titular);
     });
     const ificiNacional = combinarRegimeNacionalPorTitular(porTitularEstrangeiro.map(i => i.ificiNacional));
     const rnhNacional = combinarRegimeNacionalPorTitular(porTitularEstrangeiro.map(i => i.rnhNacional));
@@ -5783,10 +5842,10 @@ function buildQuadro13AnexoB(q13, passAntes, passMeio, passDepois) {
   return `<Quadro13>${corpo}</Quadro13>`;
 }
 
-function buildAnexoB(model) {
+function buildAnexoB(model, titularNif, b, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const b = model.anexoB || {};
-  const pass = model.anexoBPassthrough || {};
+  b = b || {};
+  pass = pass || {};
   const campoC02 = tributacaoConjunta ? el("AnexoBq03C02", nifB) : "";
 
   const quadro01 = (b.regimeSimplificado || b.atoIsolado || b.naturezaProfComInd || b.naturezaAgricola)
@@ -5802,7 +5861,7 @@ function buildAnexoB(model) {
     el("AnexoBq03C01", nifA) +
     campoC02 +
     el("AnexoBq03B03", b.herancaIndivisa ? "S" : "N") +
-    el("AnexoBq03C05", b.nifTitular || nifA) +
+    el("AnexoBq03C05", b.nifTitular || titularNif) +
     (b.nifHerancaIndivisa ? el("AnexoBq03C06", b.nifHerancaIndivisa) : "") +
     (b.codigoAtividade ? el("AnexoBq03C07", b.codigoAtividade) : "") +
     (b.codigoCAEProf ? el("AnexoBq03C08", b.codigoCAEProf) : "") +
@@ -5884,7 +5943,7 @@ function buildAnexoB(model) {
   const quadros11a16Texto = quadros11a16.join("");
   const quadro18 = pass.Quadro18 || `<Quadro18/>`;
 
-  return `<AnexoB id="${esc(nifA)}">` +
+  return `<AnexoB id="${esc(titularNif)}">` +
     `<Quadro00/>` +
     quadro01 +
     `<Quadro02>${el("AnexoBq02C01", ano)}</Quadro02>` +
@@ -5900,6 +5959,22 @@ function buildAnexoB(model) {
     quadro17 +
     quadro18 +
     `</AnexoB>`;
+}
+
+// Gera um <AnexoB> por titular. `model.anexoBPorTitular` ({A, B}, cada um opcional) é a
+// forma multi-titular — um por sujeito passivo, como no XML real de um casal em que ambos
+// têm atividade empresarial/profissional própria; quando ausente, cai para a forma singular
+// antiga (`model.anexoB`/`model.anexoBPassthrough`, sempre tratada como titular A), para
+// compatibilidade com código e testes existentes. O titular A sai sempre (mesmo vazio, à
+// imagem do comportamento anterior e do Anexo J/L); o titular B só sai quando tiver dados
+// próprios.
+function buildAnexoBTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoBPorTitular || { A: model.anexoB };
+  const passPorTitular = model.anexoBPassthroughPorTitular || { A: model.anexoBPassthrough };
+  const partes = [buildAnexoB(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoB(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 // Quadros 4 (rendimentos isentos), 5 (propriedade intelectual isenta) e 6A/6B (pensões de
@@ -6698,7 +6773,7 @@ function buildModelo3XML(model) {
 
   if (model.incluirAnexosVazios !== false) {
     const pass = model.anexosPassthrough || {};
-    partes.push(buildAnexoB(model));
+    partes.push(buildAnexoBTodos(model));
     partes.push(buildAnexoE(model));
     partes.push(buildAnexoG(model));
     partes.push(pass.AnexoG1 || buildAnexoEsqueleto("AnexoG1", "AnexoG1", model, ["04", "05", "06", "07", "08"], true));
@@ -8062,69 +8137,76 @@ function parseModelo3XML(xmlTexto) {
 
   const rosto = filho(raiz, "Rosto");
   const anexoA = filho(raiz, "AnexoA");
-  const anexoB = filho(raiz, "AnexoB");
   const anexoE = filho(raiz, "AnexoE");
   const anexoG = filho(raiz, "AnexoG");
   const anexoH = filho(raiz, "AnexoH");
-  const anexoL = filho(raiz, "AnexoL");
 
   const { agregado, rostoPassthrough } = parseRosto(rosto);
   const { anexoA: anexoAModel, extrasAnexoA } = parseAnexoA(anexoA);
-  const { anexoB: anexoBModel, anexoBPassthrough, anexoBTemDados } = parseAnexoB(anexoB);
   const { anexoE: anexoEModel } = parseAnexoE(anexoE);
   const { anexoG: anexoGModel, anexoGPassthrough } = parseAnexoG(anexoG);
   const { anexoH: anexoHModel, anexoHPassthrough } = parseAnexoH(anexoH);
 
-  // O XML real pode ter um <AnexoJ>/<AnexoL> por sujeito passivo (um casal em que ambos têm
-  // rendimentos do estrangeiro ou um regime especial próprio) — associa-se cada instância ao
-  // titular A ou B comparando o atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a
-  // instância cujo id não corresponda a nenhum dos dois (ou quando há só uma, sem id
-  // reconhecível) é tratada como titular A, para compatibilidade com ficheiros mais antigos.
+  // O XML real pode ter um <AnexoB>/<AnexoJ>/<AnexoL> por sujeito passivo (um casal em que
+  // ambos têm atividade empresarial/profissional própria, rendimentos do estrangeiro ou um
+  // regime especial próprio — confirmado com um exemplo real em que ambos tinham Anexo B,
+  // Anexo J e Anexo L próprios) — associa-se cada instância ao titular A ou B comparando o
+  // atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a instância cujo id não
+  // corresponda a nenhum dos dois (ou quando há só uma, sem id reconhecível) é tratada como
+  // titular A, para compatibilidade com ficheiros mais antigos. `parseFn` recebe o elemento
+  // DOM e devolve o que cada `parseAnexoX` já devolve (um objeto com as suas próprias
+  // chaves) — guardado tal e qual, por titular.
   function repartirPorTitular(elementos, nifA, nifB, parseFn) {
-    const porTitular = {};
-    const passPorTitular = {};
+    const resultado = {};
     let atribuidoA = false;
     elementos.forEach(elAnexo => {
       const id = elAnexo.getAttribute("id");
       const titular = id === nifB && nifB ? "B" : (id === nifA || !atribuidoA) ? "A" : "B";
-      const { modelo, passthrough } = parseFn(elAnexo);
-      if (!porTitular[titular]) {
-        porTitular[titular] = modelo;
-        passPorTitular[titular] = passthrough;
+      if (!resultado[titular]) {
+        resultado[titular] = parseFn(elAnexo);
         if (titular === "A") atribuidoA = true;
       }
     });
-    return { porTitular, passPorTitular };
+    return resultado;
   }
 
+  const anexosBEl = filhos(raiz, "AnexoB");
   const anexosJEl = filhos(raiz, "AnexoJ");
   const anexosLEl = filhos(raiz, "AnexoL");
-  const { porTitular: anexoJPorTitular, passPorTitular: anexoJPassthroughPorTitular } =
-    repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB,
-      el => { const r = parseAnexoJ(el); return { modelo: r.anexoJ, passthrough: r.anexoJPassthrough }; });
-  const { porTitular: anexoLPorTitular, passPorTitular: anexoLPassthroughPorTitular } =
-    repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB,
-      el => { const r = parseAnexoL(el); return { modelo: r.anexoL, passthrough: r.anexoLPassthrough }; });
+  const anexosBRaw = repartirPorTitular(anexosBEl, agregado.nifA, agregado.nifB, parseAnexoB);
+  const anexosJRaw = repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB, parseAnexoJ);
+  const anexosLRaw = repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB, parseAnexoL);
+
+  const anexoBPorTitular = { A: anexosBRaw.A && anexosBRaw.A.anexoB, B: anexosBRaw.B && anexosBRaw.B.anexoB };
+  const anexoBPassthroughPorTitular = { A: (anexosBRaw.A && anexosBRaw.A.anexoBPassthrough) || {}, B: (anexosBRaw.B && anexosBRaw.B.anexoBPassthrough) || {} };
+  const anexoBTemDadosPorTitular = { A: !!(anexosBRaw.A && anexosBRaw.A.anexoBTemDados), B: !!(anexosBRaw.B && anexosBRaw.B.anexoBTemDados) };
+  const anexoJPorTitular = { A: anexosJRaw.A && anexosJRaw.A.anexoJ, B: anexosJRaw.B && anexosJRaw.B.anexoJ };
+  const anexoJPassthroughPorTitular = { A: (anexosJRaw.A && anexosJRaw.A.anexoJPassthrough) || {}, B: (anexosJRaw.B && anexosJRaw.B.anexoJPassthrough) || {} };
+  const anexoLPorTitular = { A: anexosLRaw.A && anexosLRaw.A.anexoL, B: anexosLRaw.B && anexosLRaw.B.anexoL };
+  const anexoLPassthroughPorTitular = { A: (anexosLRaw.A && anexosLRaw.A.anexoLPassthrough) || {}, B: (anexosLRaw.B && anexosLRaw.B.anexoLPassthrough) || {} };
   const anexosPassthrough = parseAnexosPassthrough(raiz);
 
   return {
     agregado,
     anexoA: anexoAModel,
     extrasAnexoA,
-    anexoB: anexoBModel,
-    anexoBPassthrough,
-    anexoBTemDados,
+    // Forma singular (titular A), para compatibilidade com código existente — igual a
+    // `anexoBPorTitular.A`/`anexoJPorTitular.A`/`anexoLPorTitular.A`.
+    anexoB: anexoBPorTitular.A,
+    anexoBPassthrough: anexoBPassthroughPorTitular.A,
+    anexoBTemDados: anexoBTemDadosPorTitular.A,
     anexoE: anexoEModel,
     anexoG: anexoGModel,
     anexoGPassthrough,
     anexoH: anexoHModel,
     anexoHPassthrough,
-    // Forma singular (titular A), para compatibilidade com código existente — igual a
-    // `anexoJPorTitular.A`/`anexoLPorTitular.A`.
     anexoJ: anexoJPorTitular.A,
     anexoJPassthrough: anexoJPassthroughPorTitular.A,
     anexoL: anexoLPorTitular.A,
     anexoLPassthrough: anexoLPassthroughPorTitular.A,
+    anexoBPorTitular,
+    anexoBPassthroughPorTitular,
+    anexoBTemDadosPorTitular,
     anexoJPorTitular,
     anexoJPassthroughPorTitular,
     anexoLPorTitular,
@@ -10616,7 +10698,7 @@ if (typeof module !== "undefined" && module.exports) {
   // Dados de uma declaração importada que a interface ainda não sabe editar
   // diretamente (Anexos B/E/G/G1/H/J/L/SS, alguns quadros do Rosto, e secções
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
-  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
+  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
 
   // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
   // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
@@ -13988,7 +14070,12 @@ if (typeof module !== "undefined" && module.exports) {
     flushAnexoJAtivo();
     flushAnexoLAtivo();
     const despesasEFatura = lerDespesasEFatura();
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
+    // O titular B do Anexo B (quando existe um segundo <AnexoB> próprio na declaração
+    // importada) não tem interface de edição própria ainda — fica preservado tal como veio
+    // e entra no cálculo através de `anexoBPorTitular.B`, ao lado do Anexo B editável
+    // (sempre tratado como titular A).
+    const anexoBPorTitular = { A: anexoB, B: dadosPreservados.anexoBTitularB };
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoBPorTitular, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;
@@ -14107,6 +14194,14 @@ if (typeof module !== "undefined" && module.exports) {
       anexoA: lerAnexoA(),
       anexoB: temAtividadeAnexoB(anexoBLido) ? anexoBLido : undefined,
       anexoBPassthrough: dadosPreservados.anexoBPassthrough,
+      anexoBPorTitular: {
+        A: temAtividadeAnexoB(anexoBLido) ? anexoBLido : undefined,
+        B: dadosPreservados.anexoBTitularB
+      },
+      anexoBPassthroughPorTitular: {
+        A: dadosPreservados.anexoBPassthrough,
+        B: dadosPreservados.anexoBPassthroughTitularB
+      },
       anexoE: lerAnexoE(),
       anexoG: lerAnexoG(),
       anexoGPassthrough: dadosPreservados.anexoGPassthrough,
@@ -15052,6 +15147,12 @@ if (typeof module !== "undefined" && module.exports) {
         anexoBExtrasQ03,
         anexoBAtivo: !!dados.anexoBTemDados,
         anexoBPassthrough: dados.anexoBPassthrough || {},
+        // Segundo titular do Anexo B (um casal em que ambos têm atividade empresarial/
+        // profissional própria, cada um com o seu próprio <AnexoB>) — sem interface de
+        // edição própria ainda, fica preservado tal como veio e entra no cálculo (ver
+        // `window.calcular`/`window.exportarXML`).
+        anexoBTitularB: (dados.anexoBPorTitular && dados.anexoBPorTitular.B) || undefined,
+        anexoBPassthroughTitularB: (dados.anexoBPassthroughPorTitular && dados.anexoBPassthroughPorTitular.B) || {},
         anexoGPassthrough: dados.anexoGPassthrough || {},
         anexoHPassthrough: dados.anexoHPassthrough || {},
         anexoJPassthrough: dados.anexoJPassthrough || {},
@@ -15072,6 +15173,11 @@ if (typeof module !== "undefined" && module.exports) {
         `${dados.agregado.dependentes.length} dependente(s), ${dados.anexoA.linhas.length} linha(s) no Anexo A` +
         (dados.anexoB ? `, ${(dados.anexoB.rendimentosBrutos || []).length} linha(s) no Anexo B` : "") +
         (dados.anexoH ? `, ${(dados.anexoH.pensoesAlimentos || []).length} pensão(ões) de alimentos no Anexo H` : "") + `.` +
+        (dadosPreservados.anexoBTitularB
+          ? `<br>Nota: o sujeito passivo B tem o seu próprio Anexo B nesta declaração — ` +
+            `os valores entram corretamente no cálculo, mas esta interface ainda só permite ver/editar o Anexo B de um titular (A); ` +
+            `o do titular B é mantido tal como veio ao reexportar.`
+          : "") +
         (quadrosBPreservados.length
           ? `<br>Nota: os quadros ${quadrosBPreservados.map(q => q.replace("Quadro", "")).join(", ")} do Anexo B ` +
             `têm dados que a aplicação ainda não sabe mostrar/editar — serão mantidos tal como estavam.`

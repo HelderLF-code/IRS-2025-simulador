@@ -1336,69 +1336,76 @@ function parseModelo3XML(xmlTexto) {
 
   const rosto = filho(raiz, "Rosto");
   const anexoA = filho(raiz, "AnexoA");
-  const anexoB = filho(raiz, "AnexoB");
   const anexoE = filho(raiz, "AnexoE");
   const anexoG = filho(raiz, "AnexoG");
   const anexoH = filho(raiz, "AnexoH");
-  const anexoL = filho(raiz, "AnexoL");
 
   const { agregado, rostoPassthrough } = parseRosto(rosto);
   const { anexoA: anexoAModel, extrasAnexoA } = parseAnexoA(anexoA);
-  const { anexoB: anexoBModel, anexoBPassthrough, anexoBTemDados } = parseAnexoB(anexoB);
   const { anexoE: anexoEModel } = parseAnexoE(anexoE);
   const { anexoG: anexoGModel, anexoGPassthrough } = parseAnexoG(anexoG);
   const { anexoH: anexoHModel, anexoHPassthrough } = parseAnexoH(anexoH);
 
-  // O XML real pode ter um <AnexoJ>/<AnexoL> por sujeito passivo (um casal em que ambos têm
-  // rendimentos do estrangeiro ou um regime especial próprio) — associa-se cada instância ao
-  // titular A ou B comparando o atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a
-  // instância cujo id não corresponda a nenhum dos dois (ou quando há só uma, sem id
-  // reconhecível) é tratada como titular A, para compatibilidade com ficheiros mais antigos.
+  // O XML real pode ter um <AnexoB>/<AnexoJ>/<AnexoL> por sujeito passivo (um casal em que
+  // ambos têm atividade empresarial/profissional própria, rendimentos do estrangeiro ou um
+  // regime especial próprio — confirmado com um exemplo real em que ambos tinham Anexo B,
+  // Anexo J e Anexo L próprios) — associa-se cada instância ao titular A ou B comparando o
+  // atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a instância cujo id não
+  // corresponda a nenhum dos dois (ou quando há só uma, sem id reconhecível) é tratada como
+  // titular A, para compatibilidade com ficheiros mais antigos. `parseFn` recebe o elemento
+  // DOM e devolve o que cada `parseAnexoX` já devolve (um objeto com as suas próprias
+  // chaves) — guardado tal e qual, por titular.
   function repartirPorTitular(elementos, nifA, nifB, parseFn) {
-    const porTitular = {};
-    const passPorTitular = {};
+    const resultado = {};
     let atribuidoA = false;
     elementos.forEach(elAnexo => {
       const id = elAnexo.getAttribute("id");
       const titular = id === nifB && nifB ? "B" : (id === nifA || !atribuidoA) ? "A" : "B";
-      const { modelo, passthrough } = parseFn(elAnexo);
-      if (!porTitular[titular]) {
-        porTitular[titular] = modelo;
-        passPorTitular[titular] = passthrough;
+      if (!resultado[titular]) {
+        resultado[titular] = parseFn(elAnexo);
         if (titular === "A") atribuidoA = true;
       }
     });
-    return { porTitular, passPorTitular };
+    return resultado;
   }
 
+  const anexosBEl = filhos(raiz, "AnexoB");
   const anexosJEl = filhos(raiz, "AnexoJ");
   const anexosLEl = filhos(raiz, "AnexoL");
-  const { porTitular: anexoJPorTitular, passPorTitular: anexoJPassthroughPorTitular } =
-    repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB,
-      el => { const r = parseAnexoJ(el); return { modelo: r.anexoJ, passthrough: r.anexoJPassthrough }; });
-  const { porTitular: anexoLPorTitular, passPorTitular: anexoLPassthroughPorTitular } =
-    repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB,
-      el => { const r = parseAnexoL(el); return { modelo: r.anexoL, passthrough: r.anexoLPassthrough }; });
+  const anexosBRaw = repartirPorTitular(anexosBEl, agregado.nifA, agregado.nifB, parseAnexoB);
+  const anexosJRaw = repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB, parseAnexoJ);
+  const anexosLRaw = repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB, parseAnexoL);
+
+  const anexoBPorTitular = { A: anexosBRaw.A && anexosBRaw.A.anexoB, B: anexosBRaw.B && anexosBRaw.B.anexoB };
+  const anexoBPassthroughPorTitular = { A: (anexosBRaw.A && anexosBRaw.A.anexoBPassthrough) || {}, B: (anexosBRaw.B && anexosBRaw.B.anexoBPassthrough) || {} };
+  const anexoBTemDadosPorTitular = { A: !!(anexosBRaw.A && anexosBRaw.A.anexoBTemDados), B: !!(anexosBRaw.B && anexosBRaw.B.anexoBTemDados) };
+  const anexoJPorTitular = { A: anexosJRaw.A && anexosJRaw.A.anexoJ, B: anexosJRaw.B && anexosJRaw.B.anexoJ };
+  const anexoJPassthroughPorTitular = { A: (anexosJRaw.A && anexosJRaw.A.anexoJPassthrough) || {}, B: (anexosJRaw.B && anexosJRaw.B.anexoJPassthrough) || {} };
+  const anexoLPorTitular = { A: anexosLRaw.A && anexosLRaw.A.anexoL, B: anexosLRaw.B && anexosLRaw.B.anexoL };
+  const anexoLPassthroughPorTitular = { A: (anexosLRaw.A && anexosLRaw.A.anexoLPassthrough) || {}, B: (anexosLRaw.B && anexosLRaw.B.anexoLPassthrough) || {} };
   const anexosPassthrough = parseAnexosPassthrough(raiz);
 
   return {
     agregado,
     anexoA: anexoAModel,
     extrasAnexoA,
-    anexoB: anexoBModel,
-    anexoBPassthrough,
-    anexoBTemDados,
+    // Forma singular (titular A), para compatibilidade com código existente — igual a
+    // `anexoBPorTitular.A`/`anexoJPorTitular.A`/`anexoLPorTitular.A`.
+    anexoB: anexoBPorTitular.A,
+    anexoBPassthrough: anexoBPassthroughPorTitular.A,
+    anexoBTemDados: anexoBTemDadosPorTitular.A,
     anexoE: anexoEModel,
     anexoG: anexoGModel,
     anexoGPassthrough,
     anexoH: anexoHModel,
     anexoHPassthrough,
-    // Forma singular (titular A), para compatibilidade com código existente — igual a
-    // `anexoJPorTitular.A`/`anexoLPorTitular.A`.
     anexoJ: anexoJPorTitular.A,
     anexoJPassthrough: anexoJPassthroughPorTitular.A,
     anexoL: anexoLPorTitular.A,
     anexoLPassthrough: anexoLPassthroughPorTitular.A,
+    anexoBPorTitular,
+    anexoBPassthroughPorTitular,
+    anexoBTemDadosPorTitular,
     anexoJPorTitular,
     anexoJPassthroughPorTitular,
     anexoLPorTitular,

@@ -67,7 +67,16 @@ regenerar o `simulador-irs.html`.
 - Anexo A: Quadro 4 completo (rendimentos/retenções/contribuições, pagamentos por
   conta, outras deduções, seguros de desgaste rápido, incentivos fiscais, ex-residentes,
   IRS Jovem, estudantes dependentes).
-- Anexo B: Quadros 1 (regime), 3 (titular/atividade), 4 (rendimentos brutos, todos os
+- Anexo B: **suporta um `<AnexoB>` próprio por sujeito passivo** (um casal em que ambos têm
+  atividade empresarial/profissional própria — confirmado com um exemplo real em que ambos
+  tinham o seu próprio Anexo B, à semelhança do Anexo J/L; corrigido um bug grave em que só o
+  Anexo B do titular A era lido, fazendo desaparecer do cálculo todo o rendimento de
+  Categoria B do titular B — ver "Correção" na secção de limitações conhecidas). A interface
+  só tem formulário de edição para UM Anexo B (sempre tratado como titular A, com o seletor
+  "a quem pertence esta atividade" já existente); o segundo Anexo B, quando vem de uma
+  declaração importada, fica preservado tal como veio (não é visível/editável na interface)
+  mas **entra corretamente no cálculo da estimativa e na reexportação**. Quadros 1 (regime),
+  3 (titular/atividade), 4 (rendimentos brutos, todos os
   códigos 4A/4B/4C), 5 (regras da categoria A), 6 (retenções na fonte/pagamentos por
   conta), 7 (encargos em caso de opção pela categoria A ou ato isolado > €200.000), 8
   (alienação/desafetação/afetação de imóveis — Quadros 8A/8B/8C.1/8C.2), 9 (mais-valias —
@@ -755,10 +764,26 @@ perda de informação.
    nomes de campo do NIF/IRS/IVA do Quadro 11 e das linhas do Quadro 13 (ano/categoria)
    continuam por confirmar contra um exemplo real preenchido — só o padrão de tag fixa do
    motivo/entidade (`Q11B01`, `Q13B01`) e o nome da tabela `Rostoq13T01` estão confirmados.
-2. **Anexo B/SS com 2 sujeitos passivos** — confirmar como o segundo anexo se repete
-   (atributo `id` com o NIF de cada titular) quando ambos têm rendimentos próprios nesse
-   anexo. O Anexo J e o Anexo L já suportam um por titular (ver secções acima) — resolvido
-   ao testar com um XML real de um casal em que ambos tinham Anexo J e Anexo L próprios.
+2. **Anexo B com 2 sujeitos passivos** — resolvido. O segundo anexo repete-se exatamente
+   como o Anexo J/L: um `<AnexoB>` com atributo `id` = NIF de cada titular, confirmado com
+   um XML real de um casal em que ambos tinham Anexo B próprio. **Correção**: até aqui a
+   aplicação só lia o primeiro `<AnexoB>` do ficheiro — ao importar uma declaração em que
+   ambos os titulares tinham atividade empresarial/profissional própria, todo o rendimento
+   de Categoria B do segundo titular desaparecia silenciosamente do cálculo (e, quando esse
+   titular tinha optado pelo englobamento do seu regime especial de Anexo L — RNH/IFICI —,
+   o rendimento tributável desse regime ficava a zero em vez de entrar no Rendimento Global),
+   produzindo uma estimativa muito distorcida (Rendimento Global muito abaixo do real,
+   tributações autónomas desproporcionalmente dominantes no total). Corrigido em parse.js/
+   build.js/calc.js: `anexoBPorTitular` passa a ser lido, exportado e usado no cálculo por
+   titular, tal como o Anexo J/L. A interface só tem formulário de edição para UM Anexo B
+   (sempre tratado como titular A); o Anexo B do segundo titular, quando vem de uma
+   declaração importada, fica preservado tal como veio (sem interface própria ainda) mas
+   entra corretamente no cálculo e na reexportação — com um aviso visível ao importar.
+   **Limitação conhecida**: as despesas de e-fatura (usadas como proxy das despesas da
+   Categoria B, art.º 31.º, n.º 13) só têm secção própria na interface para o titular A; ao
+   segundo titular aplica-se 0, o que pode sobrestimar ligeiramente o seu "acréscimo ao
+   rendimento" por falta de despesas comprovadas — nunca subestima o imposto apurado.
+   **Anexo SS com 2 sujeitos passivos** continua por confirmar (não testado).
 3. **Anexo B, Quadro 17C/17D** — nomes de campo (`AnexoBq17C17051-17054`, `AnexoBq17DT01`)
    extrapolados do padrão confirmado no 17A/17B, não validados contra um exemplo com a
    opção "declarar despesas em alternativa" preenchida. **Anexo B, Quadro 10C — modalidade
