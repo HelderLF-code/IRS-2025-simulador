@@ -34,6 +34,18 @@ regenerar o `simulador-irs.html`.
     quando se usa o valor da coluna "Despesas Calculadas" da AT (não o da coluna "Despesas
     Declaradas" — são colunas diferentes: a AT recalcula a partir do e-fatura, não aceita
     sempre o valor declarado pelo contribuinte).
+  - **Despesas e-fatura gerais (dedução do art.º 78.º) também por sujeito passivo**: os 5
+    campos do separador "Despesas e-Fatura" (despesas gerais e familiares, saúde, educação,
+    imóveis, exigência de fatura) deixam de ser um único valor por agregado e passam a ter
+    um campo por titular — como cada fatura do e-fatura real fica associada ao NIF de quem a
+    pediu. Para as duas categorias cujo limite de dedução é "por sujeito passivo" (despesas
+    gerais e familiares, exigência de fatura — art.º 78.º-B, n.º 1), o limite (€250) passa a
+    aplicar-se a CADA titular separadamente antes de somar, em vez de somar as despesas dos
+    dois titulares e só depois aplicar um limite duplicado (€500) — o método anterior deixava
+    passar despesas de um só titular acima do seu próprio limite individual, desde que a
+    soma do casal não excedesse o limite duplicado. As restantes categorias (saúde,
+    educação, imóveis) continuam com um único limite por agregado, somando primeiro as
+    despesas dos dois titulares — confirmado que esse limite não duplica por titular.
   - **Taxa efetiva de tributação**: corrigida de "coleta líquida ÷ rendimento coletável"
     para "imposto apurado ÷ Rendimento Global" (como pedido), que só coincide com a fórmula
     anterior quando não há retenções na fonte nem pagamentos por conta.

@@ -305,21 +305,36 @@
   }
 
   // Deduções à coleta por despesas gerais (art.º 78.º e seguintes do CIRS), a partir dos
-  // totais anuais por categoria (tipicamente consultados no e-fatura). Cada categoria tem
-  // uma taxa e um limite (que pode duplicar em tributação conjunta). Não inclui ainda o
-  // limite geral e decrescente por escalão de rendimento previsto no art.º 78.º-B.
+  // totais anuais por categoria e por sujeito passivo (tipicamente consultados no e-fatura,
+  // onde cada fatura fica associada ao NIF de quem a pediu). Cada categoria tem uma taxa e
+  // um limite: as de limite "por agregado" (despesas gerais e familiares, exigência de
+  // fatura — art.º 78.º-B, n.º 1, "para cada sujeito passivo") aplicam o limite A CADA
+  // titular separadamente antes de somar, em vez de somar as despesas dos dois titulares e
+  // só depois aplicar um limite duplicado — mais correto quando as despesas de cada titular
+  // são desiguais (um limite duplicado e só depois aplicado deixaria passar, por exemplo,
+  // uma despesa de 500€ só do titular A, quando o limite individual dele são 250€). As
+  // restantes (saúde, educação, imóveis) continuam com um único limite por agregado,
+  // somando primeiro as despesas dos dois titulares. Não inclui ainda o limite geral e
+  // decrescente por escalão de rendimento previsto no art.º 78.º-B.
   function calcularDeducoesArt78(despesasEFatura, agregado, parametros) {
     const config = parametros.deducoesArt78 || {};
-    const divisor = agregado.tributacaoConjunta
-      ? parametros.quocienteConjugal.divisorCasadosConjunta
-      : parametros.quocienteConjugal.divisorOutros;
+    const titulares = agregado.tributacaoConjunta ? ["A", "B"] : ["A"];
 
     const porCategoria = Object.keys(config).map(chave => {
       const cfg = config[chave];
-      const despesa = Number((despesasEFatura && despesasEFatura[chave]) || 0);
-      const limite = cfg.porAgregado ? cfg.limite * divisor : cfg.limite;
-      const deducao = Math.min(despesa * cfg.taxa, limite);
-      return { chave, label: cfg.label, despesa, taxa: cfg.taxa, limite, deducao };
+      const valores = (despesasEFatura && despesasEFatura[chave]) || {};
+      if (cfg.porAgregado) {
+        let despesaTotal = 0, deducao = 0;
+        titulares.forEach(t => {
+          const despesa = Number(valores[t]) || 0;
+          despesaTotal += despesa;
+          deducao += Math.min(despesa * cfg.taxa, cfg.limite);
+        });
+        return { chave, label: cfg.label, despesa: despesaTotal, taxa: cfg.taxa, limite: cfg.limite * titulares.length, deducao };
+      }
+      const despesa = titulares.reduce((acc, t) => acc + (Number(valores[t]) || 0), 0);
+      const deducao = Math.min(despesa * cfg.taxa, cfg.limite);
+      return { chave, label: cfg.label, despesa, taxa: cfg.taxa, limite: cfg.limite, deducao };
     });
 
     const totalDespesas = porCategoria.reduce((acc, c) => acc + c.despesa, 0);
