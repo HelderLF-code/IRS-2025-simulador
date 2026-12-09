@@ -536,9 +536,23 @@ regenerar o `simulador-irs.html`.
   temporárias, código 406 (art.º 54.º, n.º 2, quando a parte de capital não vem
   discriminada); e pensões de alimentos recebidas, código 405, tributadas à parte a 20%
   (art.º 72.º, n.º 9) salvo opção pelo englobamento (n.º 13 do mesmo artigo) — quando não
-  englobadas, saem do rendimento global e entram como coleta especial. A deficiência do
-  titular e o ano do regime do IRS Jovem são campos só de apoio ao cálculo (ainda sem nome
-  de campo XML confirmado) e por isso não são exportados; a opção pelo IRS Jovem em si (sem
+  englobadas, saem do rendimento global e entram como coleta especial. **Correção
+  (deficiência do titular A — campo do Rosto confirmado):** a deficiência do titular era
+  um campo só de apoio ao cálculo, sem nome de campo XML confirmado, por isso nunca vinha de
+  uma declaração importada — tinha de se marcar sempre à mão depois de importar. Confirmado
+  agora, com um exemplo real, que o Rosto, Quadro03, tem um campo `Q03C01a` com o grau de
+  incapacidade do titular A (um exemplo com o valor 80 só batia certo com a Demonstração de
+  Liquidação real da AT depois de se aplicar a exclusão do art.º 56.º-A — sem ela, o
+  Rendimento Global calculado ficava exatamente €2.500 acima do valor real, o limite de
+  exclusão desse artigo). A importação de XML passou a ler este campo e a marcar
+  automaticamente a checkbox de deficiência do titular A quando o grau for ≥60% (o limiar
+  legal), com uma nota a avisar; a reexportação volta a escrever `Q03C01a`, mas só enquanto
+  essa checkbox continuar marcada (se o utilizador a desmarcar depois de importar, essa
+  escolha explícita prevalece). O campo análogo do titular B continua por confirmar — o
+  mesmo exemplo tinha, no Quadro05, um `Q05B03b` sem outro valor para comparar, pelo que se
+  preserva tal como veio (sem se presumir o que significa) em vez de se ligar à deficiência
+  desse titular. O ano do regime do IRS Jovem continua a ser um campo só de apoio ao cálculo
+  (sem campo no XML) e por isso não é exportado; a opção pelo IRS Jovem em si (sem
   o ano) já é exportada no campo oficial do Quadro 4G do Anexo A (`AnexoAq04FT02`). O campo
   "Quotizações sindicais" da tabela do Anexo A já existia no esquema XML oficial
   (`AnexoAq04AT01SomaC05`) mas não estava ligado a nenhum campo da interface; passou a estar.

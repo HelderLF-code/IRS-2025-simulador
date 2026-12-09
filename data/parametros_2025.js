@@ -62,10 +62,14 @@ const PARAMETROS_2025 = {
   },
   // Art.º 56.º-A do CIRS: só 85% do rendimento bruto de Categoria A (e B) de um sujeito
   // passivo com deficiência conta para efeitos de IRS, com um limite de exclusão de
-  // €2.500 por categoria.
+  // €2.500 por categoria. O benefício exige um grau de incapacidade permanente igual ou
+  // superior a 60% (devidamente comprovado) — é o grau declarado no Rosto, Quadro03,
+  // campo Q03C01a, usado na importação de XML para marcar automaticamente a checkbox de
+  // deficiência do titular A (ver index.html, `importarXML`).
   art56ADeficiencia: {
     percentagemConsiderada: 0.85,
-    exclusaoMaxima: 2500
+    exclusaoMaxima: 2500,
+    grauMinimo: 60
   },
   // Art.º 12.º-A do CIRS (ex-residentes): exclusão de 50% dos rendimentos de trabalho
   // dependente/empresariais, até ao limite superior do 1.º escalão da taxa adicional de

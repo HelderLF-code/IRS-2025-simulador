@@ -4340,7 +4340,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
   // Dados de uma declaração importada que a interface ainda não sabe editar
   // diretamente (Anexos B/E/G/G1/H/J/L/SS, alguns quadros do Rosto, e secções
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
-  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
+  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {}, grauIncapacidadeA: undefined };
 
   // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
   // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
@@ -7672,6 +7672,11 @@ indicares, assume-se o escalão mais baixo.</small></p>
       naturezaDeclaracao: document.getElementById("naturezaDeclaracao").value || undefined,
       associarIbanNif: document.getElementById("associarIbanNif").value || undefined,
       dependentes,
+      // Grau de incapacidade do titular A (art.º 56.º-A — Rosto, Quadro03, Q03C01a): só se
+      // reexporta quando veio de uma declaração importada (sem campo na interface para o
+      // utilizador o introduzir à mão) e a checkbox de deficiência continuar marcada — se o
+      // utilizador a desmarcar depois de importar, a opção explícita dele prevalece.
+      grauIncapacidadeA: document.getElementById("aRegimesDeficienciaA").checked ? dadosPreservados.grauIncapacidadeA : undefined,
       quadro11: lerQuadro11Rosto(),
       quadro13: lerQuadro13Rosto(),
       // Ajustes manuais da liquidação (não fazem parte do Modelo 3 — não há campo no XML
@@ -7945,8 +7950,19 @@ indicares, assume-se o escalão mais baixo.</small></p>
       });
 
       // IRS Jovem (Quadro 4G, AnexoAq04FT02) — campo oficial, restaura o checkbox por
-      // titular; a deficiência do titular e o ano do regime (auxiliares, sem campo no
-      // XML) nunca vêm de uma declaração importada, ficam como estavam.
+      // titular; o ano do regime (auxiliar, sem campo no XML) nunca vem de uma declaração
+      // importada, fica como estava. A deficiência do titular A agora vem do Rosto,
+      // Quadro03, Q03C01a (grau de incapacidade) — ver nota em parse.js; a do titular B
+      // continua sem campo confirmado, fica como estava.
+      let notaDeficienciaA = "";
+      const grauA = dados.agregado.grauIncapacidadeA;
+      if (grauA !== undefined) {
+        const marcaDeficiencia = grauA >= PARAMETROS_2025.art56ADeficiencia.grauMinimo;
+        document.getElementById("aRegimesDeficienciaA").checked = marcaDeficiencia;
+        notaDeficienciaA = marcaDeficiencia
+          ? `Nota: grau de incapacidade do titular A (${grauA}%) importado do Rosto — exclusão por deficiência (art.º 56.º-A) marcada automaticamente.`
+          : `Nota: grau de incapacidade do titular A (${grauA}%) importado do Rosto — abaixo do limiar de 60%, exclusão por deficiência não marcada.`;
+      }
       document.getElementById("aRegimesIrsJovemOptaA").checked = false;
       document.getElementById("aRegimesIrsJovemOptaB").checked = false;
       ((dados.extrasAnexoA && dados.extrasAnexoA.irsJovem) || []).forEach(l => {
@@ -8809,6 +8825,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
 
       dadosPreservados = {
         extrasAnexoA: dados.extrasAnexoA || {},
+        grauIncapacidadeA: dados.agregado.grauIncapacidadeA,
         anexoBExtrasQ03,
         anexoBAtivo: !!dados.anexoBTemDados,
         anexoBPassthrough: dados.anexoBPassthrough || {},
@@ -8866,7 +8883,8 @@ indicares, assume-se o escalão mais baixo.</small></p>
         (secoesPreservadas.length
           ? `<br>Nota: ${secoesPreservadas.join(", ")} têm dados neste ficheiro que a aplicação ainda não sabe mostrar/editar — ` +
             `serão mantidos tal como estavam quando exportares de novo.`
-          : "");
+          : "") +
+        (notaDeficienciaA ? `<br>${notaDeficienciaA}` : "");
 
       atualizarTodosMarcadores();
       calcular();

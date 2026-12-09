@@ -8,6 +8,12 @@
 //
 // Nomes de campo do Rosto confirmados contra um exemplo real (para referência futura, se
 // se vier a construir interface própria para estes quadros):
+//   Quadro03 — Q03C01a (grau de incapacidade do titular A, inteiro 0-100; confirmado por um
+//     exemplo real com valor 80, cuja Demonstração de Liquidação só fazia sentido com a
+//     exclusão do art.º 56.º-A aplicada — ver `grauIncapacidadeA` abaixo). O campo análogo
+//     do titular B não está confirmado: esse mesmo exemplo tinha, no Quadro05, um
+//     "Q05B03b" sem outro valor para comparar — por isso só se preserva tal como veio
+//     (passthrough), sem se presumir o que significa nem se ligar à deficiência do titular B.
 //   Quadro07 — Rostoq07AT01 (ascendentes em comunhão de habitação, lista com NIF +
 //     DeficienteGrau), Rostoq07BT01 (outros ascendentes/colaterais, mesma estrutura),
 //     Rostoq07CT01 (crianças/jovens acolhidos, lista).
@@ -155,6 +161,12 @@ function parseRosto(rosto) {
     ano: Number(texto(q02, "Q02C01")),
     nifA: texto(q03, "Q03C01"),
     nifB: tributacaoConjunta ? texto(q05, "Q05C03") : undefined,
+    // Q03C01a (grau de incapacidade do titular A) — confirmado contra um exemplo real (ver
+    // nota no topo do ficheiro): aciona a exclusão por deficiência do art.º 56.º-A quando
+    // >= 60. Não há, para já, um exemplo real com o campo análogo do titular B preenchido
+    // (o Quadro05 desse exemplo tinha "Q05B03b", sem se perceber ainda o que representa —
+    // preservado tal como veio, sem se presumir o significado, no passthrough abaixo).
+    grauIncapacidadeA: numeroOuUndefined(texto(q03, "Q03C01a")),
     tributacaoConjunta,
     iban: texto(q09, "Q09C01"),
     // Ver nota em build.js: nomes de campo Q08B01/Q10B01 ainda não confirmados contra um
@@ -176,7 +188,19 @@ function parseRosto(rosto) {
   // o Quadro13 guardam-se sempre que tiverem conteúdo, mesmo quando reconhecidos, porque
   // alguns dos seus campos (NIF/IRS/IVA do Quadro11; nomes de campo das linhas do Quadro13)
   // ainda não estão confirmados contra um exemplo real preenchido.
+  // Campos do Quadro03/05 fora dos já reconhecidos (Q03C01/Q03C01a, Q05B01/Q05C03) — p.ex.
+  // o "Q05B03b" visto no exemplo real acima, de significado ainda não confirmado — guardam-se
+  // tal como vieram (cada elemento, serializado) para não se perderem ao reexportar, mesmo que
+  // o resto do quadro seja reconstruído a partir dos campos reconhecidos.
   const passthrough = {};
+  const extrasForaDeCampos = (el, conhecidos) => (el ? Array.from(el.childNodes)
+    .filter(n => n.nodeType === 1 && !conhecidos.includes(n.tagName))
+    .map(serializar)
+    .join("") : "");
+  const extrasQ03 = extrasForaDeCampos(q03, ["Q03C01", "Q03C01a"]);
+  const extrasQ05 = extrasForaDeCampos(q05, ["Q05B01", "Q05C03"]);
+  if (extrasQ03) passthrough.Quadro03Extra = extrasQ03;
+  if (extrasQ05) passthrough.Quadro05Extra = extrasQ05;
   ["Quadro07", "Quadro08", "Quadro10", "Quadro11", "Quadro13"].forEach(nome => {
     const el = filho(rosto, nome);
     if (el && Array.from(el.childNodes).some(n => n.nodeType === 1)) {

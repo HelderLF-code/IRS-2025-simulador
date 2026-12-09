@@ -60,12 +60,12 @@ const COD_NATUREZA_DECLARACAO = { primeira: 1, substituicao: 2 };
 
 function buildRosto(model) {
   const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [],
-    quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
+    grauIncapacidadeA, quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
   const passthrough = model.rostoPassthrough || {};
 
   const quadro04 = tributacaoConjunta ? `<Quadro04>${el("Q04B01", 1)}</Quadro04>` : `<Quadro04/>`;
   const quadro05 = tributacaoConjunta
-    ? `<Quadro05>${el("Q05B01", "S")}${el("Q05C03", nifB)}</Quadro05>`
+    ? `<Quadro05>${el("Q05B01", "S")}${el("Q05C03", nifB)}${passthrough.Quadro05Extra || ""}</Quadro05>`
     : `<Quadro05/>`;
 
   const deficientes = dependentes.filter(d => d.deficienteGrau && !d.guardaConjunta).map(d => ({
@@ -149,7 +149,7 @@ function buildRosto(model) {
     `<QuadroInicio/>` +
     `<Quadro01>${el("Q01C01", 3697)}</Quadro01>` +
     `<Quadro02>${el("Q02C01", ano)}</Quadro02>` +
-    `<Quadro03>${el("Q03C01", nifA)}</Quadro03>` +
+    `<Quadro03>${el("Q03C01", nifA)}${grauIncapacidadeA !== undefined ? el("Q03C01a", grauIncapacidadeA) : ""}${passthrough.Quadro03Extra || ""}</Quadro03>` +
     quadro04 +
     quadro05 +
     quadro06 +

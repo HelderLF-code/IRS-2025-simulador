@@ -2761,10 +2761,14 @@ const PARAMETROS_2025 = {
   },
   // Art.º 56.º-A do CIRS: só 85% do rendimento bruto de Categoria A (e B) de um sujeito
   // passivo com deficiência conta para efeitos de IRS, com um limite de exclusão de
-  // €2.500 por categoria.
+  // €2.500 por categoria. O benefício exige um grau de incapacidade permanente igual ou
+  // superior a 60% (devidamente comprovado) — é o grau declarado no Rosto, Quadro03,
+  // campo Q03C01a, usado na importação de XML para marcar automaticamente a checkbox de
+  // deficiência do titular A (ver index.html, `importarXML`).
   art56ADeficiencia: {
     percentagemConsiderada: 0.85,
-    exclusaoMaxima: 2500
+    exclusaoMaxima: 2500,
+    grauMinimo: 60
   },
   // Art.º 12.º-A do CIRS (ex-residentes): exclusão de 50% dos rendimentos de trabalho
   // dependente/empresariais, até ao limite superior do 1.º escalão da taxa adicional de
@@ -5069,12 +5073,12 @@ const COD_NATUREZA_DECLARACAO = { primeira: 1, substituicao: 2 };
 
 function buildRosto(model) {
   const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [],
-    quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
+    grauIncapacidadeA, quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
   const passthrough = model.rostoPassthrough || {};
 
   const quadro04 = tributacaoConjunta ? `<Quadro04>${el("Q04B01", 1)}</Quadro04>` : `<Quadro04/>`;
   const quadro05 = tributacaoConjunta
-    ? `<Quadro05>${el("Q05B01", "S")}${el("Q05C03", nifB)}</Quadro05>`
+    ? `<Quadro05>${el("Q05B01", "S")}${el("Q05C03", nifB)}${passthrough.Quadro05Extra || ""}</Quadro05>`
     : `<Quadro05/>`;
 
   const deficientes = dependentes.filter(d => d.deficienteGrau && !d.guardaConjunta).map(d => ({
@@ -5158,7 +5162,7 @@ function buildRosto(model) {
     `<QuadroInicio/>` +
     `<Quadro01>${el("Q01C01", 3697)}</Quadro01>` +
     `<Quadro02>${el("Q02C01", ano)}</Quadro02>` +
-    `<Quadro03>${el("Q03C01", nifA)}</Quadro03>` +
+    `<Quadro03>${el("Q03C01", nifA)}${grauIncapacidadeA !== undefined ? el("Q03C01a", grauIncapacidadeA) : ""}${passthrough.Quadro03Extra || ""}</Quadro03>` +
     quadro04 +
     quadro05 +
     quadro06 +
@@ -7076,6 +7080,12 @@ if (typeof module !== "undefined" && module.exports) {
 //
 // Nomes de campo do Rosto confirmados contra um exemplo real (para referência futura, se
 // se vier a construir interface própria para estes quadros):
+//   Quadro03 — Q03C01a (grau de incapacidade do titular A, inteiro 0-100; confirmado por um
+//     exemplo real com valor 80, cuja Demonstração de Liquidação só fazia sentido com a
+//     exclusão do art.º 56.º-A aplicada — ver `grauIncapacidadeA` abaixo). O campo análogo
+//     do titular B não está confirmado: esse mesmo exemplo tinha, no Quadro05, um
+//     "Q05B03b" sem outro valor para comparar — por isso só se preserva tal como veio
+//     (passthrough), sem se presumir o que significa nem se ligar à deficiência do titular B.
 //   Quadro07 — Rostoq07AT01 (ascendentes em comunhão de habitação, lista com NIF +
 //     DeficienteGrau), Rostoq07BT01 (outros ascendentes/colaterais, mesma estrutura),
 //     Rostoq07CT01 (crianças/jovens acolhidos, lista).
@@ -7223,6 +7233,12 @@ function parseRosto(rosto) {
     ano: Number(texto(q02, "Q02C01")),
     nifA: texto(q03, "Q03C01"),
     nifB: tributacaoConjunta ? texto(q05, "Q05C03") : undefined,
+    // Q03C01a (grau de incapacidade do titular A) — confirmado contra um exemplo real (ver
+    // nota no topo do ficheiro): aciona a exclusão por deficiência do art.º 56.º-A quando
+    // >= 60. Não há, para já, um exemplo real com o campo análogo do titular B preenchido
+    // (o Quadro05 desse exemplo tinha "Q05B03b", sem se perceber ainda o que representa —
+    // preservado tal como veio, sem se presumir o significado, no passthrough abaixo).
+    grauIncapacidadeA: numeroOuUndefined(texto(q03, "Q03C01a")),
     tributacaoConjunta,
     iban: texto(q09, "Q09C01"),
     // Ver nota em build.js: nomes de campo Q08B01/Q10B01 ainda não confirmados contra um
@@ -7244,7 +7260,19 @@ function parseRosto(rosto) {
   // o Quadro13 guardam-se sempre que tiverem conteúdo, mesmo quando reconhecidos, porque
   // alguns dos seus campos (NIF/IRS/IVA do Quadro11; nomes de campo das linhas do Quadro13)
   // ainda não estão confirmados contra um exemplo real preenchido.
+  // Campos do Quadro03/05 fora dos já reconhecidos (Q03C01/Q03C01a, Q05B01/Q05C03) — p.ex.
+  // o "Q05B03b" visto no exemplo real acima, de significado ainda não confirmado — guardam-se
+  // tal como vieram (cada elemento, serializado) para não se perderem ao reexportar, mesmo que
+  // o resto do quadro seja reconstruído a partir dos campos reconhecidos.
   const passthrough = {};
+  const extrasForaDeCampos = (el, conhecidos) => (el ? Array.from(el.childNodes)
+    .filter(n => n.nodeType === 1 && !conhecidos.includes(n.tagName))
+    .map(serializar)
+    .join("") : "");
+  const extrasQ03 = extrasForaDeCampos(q03, ["Q03C01", "Q03C01a"]);
+  const extrasQ05 = extrasForaDeCampos(q05, ["Q05B01", "Q05C03"]);
+  if (extrasQ03) passthrough.Quadro03Extra = extrasQ03;
+  if (extrasQ05) passthrough.Quadro05Extra = extrasQ05;
   ["Quadro07", "Quadro08", "Quadro10", "Quadro11", "Quadro13"].forEach(nome => {
     const el = filho(rosto, nome);
     if (el && Array.from(el.childNodes).some(n => n.nodeType === 1)) {
@@ -10970,7 +10998,7 @@ if (typeof module !== "undefined" && module.exports) {
   // Dados de uma declaração importada que a interface ainda não sabe editar
   // diretamente (Anexos B/E/G/G1/H/J/L/SS, alguns quadros do Rosto, e secções
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
-  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
+  let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {}, grauIncapacidadeA: undefined };
 
   // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
   // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
@@ -14302,6 +14330,11 @@ if (typeof module !== "undefined" && module.exports) {
       naturezaDeclaracao: document.getElementById("naturezaDeclaracao").value || undefined,
       associarIbanNif: document.getElementById("associarIbanNif").value || undefined,
       dependentes,
+      // Grau de incapacidade do titular A (art.º 56.º-A — Rosto, Quadro03, Q03C01a): só se
+      // reexporta quando veio de uma declaração importada (sem campo na interface para o
+      // utilizador o introduzir à mão) e a checkbox de deficiência continuar marcada — se o
+      // utilizador a desmarcar depois de importar, a opção explícita dele prevalece.
+      grauIncapacidadeA: document.getElementById("aRegimesDeficienciaA").checked ? dadosPreservados.grauIncapacidadeA : undefined,
       quadro11: lerQuadro11Rosto(),
       quadro13: lerQuadro13Rosto(),
       // Ajustes manuais da liquidação (não fazem parte do Modelo 3 — não há campo no XML
@@ -14575,8 +14608,19 @@ if (typeof module !== "undefined" && module.exports) {
       });
 
       // IRS Jovem (Quadro 4G, AnexoAq04FT02) — campo oficial, restaura o checkbox por
-      // titular; a deficiência do titular e o ano do regime (auxiliares, sem campo no
-      // XML) nunca vêm de uma declaração importada, ficam como estavam.
+      // titular; o ano do regime (auxiliar, sem campo no XML) nunca vem de uma declaração
+      // importada, fica como estava. A deficiência do titular A agora vem do Rosto,
+      // Quadro03, Q03C01a (grau de incapacidade) — ver nota em parse.js; a do titular B
+      // continua sem campo confirmado, fica como estava.
+      let notaDeficienciaA = "";
+      const grauA = dados.agregado.grauIncapacidadeA;
+      if (grauA !== undefined) {
+        const marcaDeficiencia = grauA >= PARAMETROS_2025.art56ADeficiencia.grauMinimo;
+        document.getElementById("aRegimesDeficienciaA").checked = marcaDeficiencia;
+        notaDeficienciaA = marcaDeficiencia
+          ? `Nota: grau de incapacidade do titular A (${grauA}%) importado do Rosto — exclusão por deficiência (art.º 56.º-A) marcada automaticamente.`
+          : `Nota: grau de incapacidade do titular A (${grauA}%) importado do Rosto — abaixo do limiar de 60%, exclusão por deficiência não marcada.`;
+      }
       document.getElementById("aRegimesIrsJovemOptaA").checked = false;
       document.getElementById("aRegimesIrsJovemOptaB").checked = false;
       ((dados.extrasAnexoA && dados.extrasAnexoA.irsJovem) || []).forEach(l => {
@@ -15439,6 +15483,7 @@ if (typeof module !== "undefined" && module.exports) {
 
       dadosPreservados = {
         extrasAnexoA: dados.extrasAnexoA || {},
+        grauIncapacidadeA: dados.agregado.grauIncapacidadeA,
         anexoBExtrasQ03,
         anexoBAtivo: !!dados.anexoBTemDados,
         anexoBPassthrough: dados.anexoBPassthrough || {},
@@ -15496,7 +15541,8 @@ if (typeof module !== "undefined" && module.exports) {
         (secoesPreservadas.length
           ? `<br>Nota: ${secoesPreservadas.join(", ")} têm dados neste ficheiro que a aplicação ainda não sabe mostrar/editar — ` +
             `serão mantidos tal como estavam quando exportares de novo.`
-          : "");
+          : "") +
+        (notaDeficienciaA ? `<br>${notaDeficienciaA}` : "");
 
       atualizarTodosMarcadores();
       calcular();
