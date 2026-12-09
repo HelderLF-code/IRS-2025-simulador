@@ -432,9 +432,63 @@
     </div>
   </div>
 </fieldset>
-<p><small class="hint">Os restantes quadros do Rosto (7 — ascendentes/colaterais, 11 — consignação
-do IRS/IVA, 13 — prazos especiais, e o Quadro 8B de não residentes) ainda não têm interface própria;
-ao importar uma declaração com dados nesses quadros, são preservados tal como estavam.</small></p>
+<p><small class="hint">Os restantes quadros do Rosto (7 — ascendentes/colaterais, e o Quadro 8B de
+não residentes) ainda não têm interface própria; ao importar uma declaração com dados nesses
+quadros, são preservados tal como estavam.</small></p>
+
+<details class="quadro"><summary>Consignação do IRS/IVA <small class="hint">(Rosto, Quadro 11 — opcional)</small></summary>
+<p class="aviso-topo">
+  Os nomes exatos dos campos XML deste quadro (NIF da entidade, quadro IRS, quadro IVA) não
+  foram confirmados num exemplo real — ao importar uma declaração com este quadro preenchido,
+  os dados originais são sempre preservados tal como estavam, em vez de reconstruídos.
+</p>
+<div class="row">
+  <div><label>Entidade beneficiária</label>
+    <select id="q11Entidade" onchange="atualizarQ11IVA()">
+      <option value="">(não indicado)</option>
+      <option value="1101">1101 — Comunidade religiosa / IPSS (1% do IRS)</option>
+      <option value="1102">1102 — Pessoa coletiva de utilidade pública de fins ambientais (1%)</option>
+      <option value="1103">1103 — Instituição cultural com estatuto de utilidade pública (1%)</option>
+      <option value="1104">1104 — Associação juvenil, de carácter juvenil ou de estudantes (0,5%)</option>
+    </select>
+  </div>
+  <div><label>NIF da entidade</label><input id="q11Nif" type="text" placeholder="opcional"></div>
+  <div><label><input id="q11IRS" type="checkbox"> Consignação do IRS liquidado</label></div>
+  <div><label><input id="q11IVA" type="checkbox"> Consignação do IVA suportado <small class="hint">(não disponível para 1104)</small></label></div>
+</div>
+</details>
+
+<details class="quadro"><summary>Prazos especiais <small class="hint">(Rosto, Quadro 13 — opcional)</small></summary>
+<p class="aviso-topo">
+  Os nomes exatos dos campos XML deste quadro não foram confirmados num exemplo real — ao
+  importar uma declaração com este quadro preenchido, os dados originais são sempre preservados
+  tal como estavam, em vez de reconstruídos.
+</p>
+<div class="row">
+  <div style="flex-grow:2"><label>Motivo</label>
+    <select id="q13Motivo" onchange="atualizarQ13Campos()">
+      <option value="">(não indicado)</option>
+      <option value="1">01 — VPT definitivo superior ao declarado no Anexo G / reposição integral de rendimentos / reconhecimento de benefícios fiscais fora de prazo</option>
+      <option value="2">02 — Substituição por VPT definitivo (Categoria B) conhecido após o prazo</option>
+      <option value="3">03 — Ajustamento ao valor de realização de mais-valias (Categoria G) por VPT definitivo conhecido após o prazo</option>
+      <option value="5">05 — Rendimentos de fonte estrangeira com crédito por dupla tributação, imposto só determinado até 31/12</option>
+      <option value="6">06 — Rendimentos de anos anteriores (art.º 74.º, n.º 3)</option>
+      <option value="7">07 — Suspensão do prazo para reinvestimento (art.º 10.º, n.º 5, al. b))</option>
+    </select>
+  </div>
+  <div id="q13CampoData"><label>Data do facto <small class="hint">(campo 04, motivos 01-03)</small></label><input id="q13DataFacto" type="date"></div>
+</div>
+<div id="q13TabelaRendimentos" style="display:none">
+  <p class="aviso-topo">Rendimentos de anos anteriores pagos/colocados à disposição em 2025 (art.º 74.º, n.º 3 do CIRS).</p>
+  <div class="tabela-scroll"><table id="tabelaQ13Rendimentos">
+    <thead><tr><th>Ano de recebimento</th><th>Categoria dos rendimentos</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div class="ferramentas-tabela">
+    <button type="button" onclick="adicionarLinhaQ13Rendimento()">+ Adicionar linha</button>
+  </div>
+</div>
+</details>
 
 <details class="quadro" open><summary>Dependentes <small class="hint">(opcional)</small></summary>
 <p class="aviso-topo">
@@ -4683,7 +4737,8 @@ const COD_RESIDENCIA_FISCAL = { continente: 1, acores: 2, madeira: 3 };
 const COD_NATUREZA_DECLARACAO = { primeira: 1, substituicao: 2 };
 
 function buildRosto(model) {
-  const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [] } = model.agregado;
+  const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [],
+    quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
   const passthrough = model.rostoPassthrough || {};
 
   const quadro04 = tributacaoConjunta ? `<Quadro04>${el("Q04B01", 1)}</Quadro04>` : `<Quadro04/>`;
@@ -4741,6 +4796,33 @@ function buildRosto(model) {
     : associarIbanNif === "nao" ? el("Q09B01", "N")
     : "";
 
+  // Quadro11 (consignação do IRS/IVA) e Quadro13 (prazos especiais): ver nota em parse.js
+  // sobre a confirmação contra as instruções de preenchimento oficiais do Rosto — campos
+  // 1101-1104 e 01/02/03/05/07 partilham, cada grupo, uma única tag fixa com o valor do
+  // campo assinalado (mesmo padrão do Anexo L Quadro 6/7 e do Anexo B Quadro 13). NIF/IRS/
+  // IVA do Quadro11 e os nomes de campo da lista do Quadro13 (Q06) são extrapolados, por
+  // isso o passthrough continua a ter prioridade quando existe (quadro importado com
+  // conteúdo que a interface ainda não editou).
+  const quadro11 = passthrough.Quadro11 || (quadro11Model && quadro11Model.entidade
+    ? `<Quadro11>` +
+      el("Q11B01", quadro11Model.entidade) +
+      (quadro11Model.nif ? el("Q11C02", quadro11Model.nif) : "") +
+      (quadro11Model.consignaIRS !== undefined ? el("Q11B01a", quadro11Model.consignaIRS ? "S" : "N") : "") +
+      (quadro11Model.consignaIVA !== undefined ? el("Q11B01b", quadro11Model.consignaIVA ? "S" : "N") : "") +
+      `</Quadro11>`
+    : `<Quadro11/>`);
+
+  const temQuadro13 = quadro13Model && (quadro13Model.motivo || (quadro13Model.rendimentosAnosAnteriores && quadro13Model.rendimentosAnosAnteriores.length));
+  const quadro13Xml = passthrough.Quadro13 || (temQuadro13
+    ? `<Quadro13>` +
+      (quadro13Model.motivo ? el("Q13B01", quadro13Model.motivo) : "") +
+      (quadro13Model.dataFacto ? el("Q13C04", quadro13Model.dataFacto) : "") +
+      listaComLinhas("Rostoq13T01", (quadro13Model.rendimentosAnosAnteriores || []).map(l => ({
+        AnoRecebimento: l.anoRecebimento, CategoriaRendimentos: l.categoriaRendimentos
+      }))) +
+      `</Quadro13>`
+    : `<Quadro13>${el("Rostoq13T01")}</Quadro13>`);
+
   return `<Rosto>` +
     `<QuadroInicio/>` +
     `<Quadro01>${el("Q01C01", 3697)}</Quadro01>` +
@@ -4753,8 +4835,8 @@ function buildRosto(model) {
     quadro08 +
     `<Quadro09>${el("Q09C01", iban)}${quadro09Extra}</Quadro09>` +
     quadro10 +
-    (passthrough.Quadro11 || `<Quadro11/>`) +
-    (passthrough.Quadro13 || `<Quadro13>${el("Rostoq13T01")}</Quadro13>`) +
+    quadro11 +
+    quadro13Xml +
     `</Rosto>`;
 }
 
@@ -6730,6 +6812,53 @@ const RESIDENCIA_FISCAL_POR_COD = { "1": "continente", "2": "acores", "3": "made
 const NATUREZA_DECLARACAO_POR_COD = { "1": "primeira", "2": "substituicao" };
 const ASSOCIAR_IBAN_NIF_POR_COD = { "S": "sim", "N": "nao" };
 
+// Rosto, Quadro 11 (consignação do IRS/consignação do IVA suportado) — semântica
+// confirmada contra as instruções de preenchimento oficiais do Rosto: campo 1101
+// (comunidade religiosa ou IPSS), 1102 (pessoas coletivas de utilidade pública de fins
+// ambientais), 1103 (instituições culturais com estatuto de utilidade pública) e 1104
+// (associações juvenis/de carácter juvenil/de estudantes, só 0,5% do IRS) partilham uma
+// única tag fixa "Q11B01" (mesmo padrão de tag fixa + valor variável já confirmado no
+// Anexo L Quadro 6/7 e no Anexo B Quadro 13), com o valor 1/2/3/4 conforme o campo
+// assinalado — confirmado contra um exemplo real (só se viu o valor 2 preenchido). O NIF
+// da entidade e as caixas "IRS"/"IVA" (que não são mutuamente exclusivas — podem estar as
+// duas assinaladas) não apareceram preenchidos nesse exemplo nem em nenhum dos XML reais
+// vistos depois; os nomes de campo "Q11C02" (NIF), "Q11B01a" (IRS) e "Q11B01b" (IVA) são
+// uma extrapolação (o sufixo "a"/"b" em vez de incrementar o número do campo já foi visto
+// confirmado no Quadro 09, campo "Q09B01b") — por confirmar contra um exemplo preenchido.
+function parseQuadro11Rosto(q11) {
+  if (!temConteudo(q11)) return undefined;
+  const entidade = numeroOuUndefined(texto(q11, "Q11B01"));
+  const nif = texto(q11, "Q11C02");
+  const irsTxt = texto(q11, "Q11B01a");
+  const ivaTxt = texto(q11, "Q11B01b");
+  const consignaIRS = irsTxt === undefined ? undefined : irsTxt === "S";
+  const consignaIVA = ivaTxt === undefined ? undefined : ivaTxt === "S";
+  if (entidade === undefined && nif === undefined && consignaIRS === undefined && consignaIVA === undefined) return undefined;
+  return { entidade, nif, consignaIRS, consignaIVA };
+}
+
+// Rosto, Quadro 13 (prazos especiais) — semântica confirmada contra as instruções de
+// preenchimento oficiais: os campos 01 (n.º 2 do art.º 60.º CIRS), 02 (n.º 2 do art.º
+// 31.º-A), 03 (n.º 7 do art.º 44.º), 05 (n.º 3 do art.º 81.º — crédito de imposto por
+// dupla tributação) e 07 (suspensão do prazo de reinvestimento, n.º 6 do art.º 50.º da Lei
+// n.º 56/2023) partilham uma única tag fixa "Q13B01" com o valor do campo assinalado —
+// confirmado contra um exemplo real (só os valores 1/2/3/5/7 são possíveis; 4 e 6 não
+// entram neste grupo, por serem campos à parte). O campo 04 (data do facto, só relevante
+// para os motivos 1/2/3) é "Q13C04". O campo 06 (rendimentos de anos anteriores, n.º 3 do
+// art.º 74.º) é a lista "Rostoq13T01" — ano de recebimento e categoria dos rendimentos por
+// linha (códigos AA/HA/BB/EE/FF/GG — Anexos A/E/F/G nacionais — e AJ/HJ/BJ/EJ/FJ/GJ —
+// mesmas categorias no Anexo J); confirmado o nome do contentor, mas não os nomes exatos
+// dos campos de cada linha (por não ter aparecido preenchido em nenhum exemplo real).
+function parseQuadro13Rosto(q13) {
+  const motivo = numeroOuUndefined(texto(q13, "Q13B01"));
+  const dataFacto = texto(q13, "Q13C04");
+  const rendimentosAnosAnteriores = parseLinhasGenerico(filho(q13, "Rostoq13T01")).map(l => ({
+    anoRecebimento: numeroOuUndefined(l.AnoRecebimento), categoriaRendimentos: l.CategoriaRendimentos
+  }));
+  if (motivo === undefined && dataFacto === undefined && !rendimentosAnosAnteriores.length) return undefined;
+  return { motivo, dataFacto, rendimentosAnosAnteriores };
+}
+
 function parseRosto(rosto) {
   const q02 = filho(rosto, "Quadro02");
   const q03 = filho(rosto, "Quadro03");
@@ -6738,6 +6867,8 @@ function parseRosto(rosto) {
   const q08 = filho(rosto, "Quadro08");
   const q09 = filho(rosto, "Quadro09");
   const q10 = filho(rosto, "Quadro10");
+  const q11 = filho(rosto, "Quadro11");
+  const q13 = filho(rosto, "Quadro13");
 
   const tributacaoConjunta = texto(q05, "Q05B01") === "S";
 
@@ -6753,14 +6884,19 @@ function parseRosto(rosto) {
     residenciaFiscal: RESIDENCIA_FISCAL_POR_COD[texto(q08, "Q08B01")],
     naturezaDeclaracao: NATUREZA_DECLARACAO_POR_COD[texto(q10, "Q10B01")],
     associarIbanNif: ASSOCIAR_IBAN_NIF_POR_COD[texto(q09, "Q09B01")],
-    dependentes: parseDependentes(q06)
+    dependentes: parseDependentes(q06),
+    quadro11: parseQuadro11Rosto(q11),
+    quadro13: parseQuadro13Rosto(q13)
   };
 
   // Guarda tal como veio, para não perder dados nos quadros que a app ainda não edita
   // (ou não reconhece, no caso do Quadro08/10 — ver nota acima). Só se guarda passthrough
   // quando o quadro tem mesmo conteúdo (elementos filhos) — um quadro vazio
   // (<Quadro08/>) não é guardado, para que os campos reconhecidos (Q08B01/Q10B01) e
-  // editáveis na interface continuem a poder gerar o quadro a partir do zero.
+  // editáveis na interface continuem a poder gerar o quadro a partir do zero. O Quadro11 e
+  // o Quadro13 guardam-se sempre que tiverem conteúdo, mesmo quando reconhecidos, porque
+  // alguns dos seus campos (NIF/IRS/IVA do Quadro11; nomes de campo das linhas do Quadro13)
+  // ainda não estão confirmados contra um exemplo real preenchido.
   const passthrough = {};
   ["Quadro07", "Quadro08", "Quadro10", "Quadro11", "Quadro13"].forEach(nome => {
     const el = filho(rosto, nome);
@@ -13627,6 +13763,118 @@ if (typeof module !== "undefined" && module.exports) {
     };
   }
 
+  window.atualizarQ11IVA = function () {
+    const entidade = document.getElementById("q11Entidade").value;
+    const ivaCheckbox = document.getElementById("q11IVA");
+    if (entidade === "1104") {
+      ivaCheckbox.checked = false;
+      ivaCheckbox.disabled = true;
+    } else {
+      ivaCheckbox.disabled = false;
+    }
+  };
+
+  window.atualizarQ13Campos = function () {
+    const motivo = document.getElementById("q13Motivo").value;
+    document.getElementById("q13CampoData").style.display = ["1", "2", "3"].includes(motivo) ? "" : "none";
+    document.getElementById("q13TabelaRendimentos").style.display = motivo === "6" ? "" : "none";
+  };
+
+  window.adicionarLinhaQ13Rendimento = function () {
+    const tbody = document.querySelector("#tabelaQ13Rendimentos tbody");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input class="q13r-ano" type="number" size="6" placeholder="ex: 2023"></td>
+      <td><select class="q13r-categoria">
+        <option value="AA">AA — Categoria A (Anexo A)</option>
+        <option value="HA">HA — Categoria H (Anexo A)</option>
+        <option value="BB">BB — Categoria B (Anexo B)</option>
+        <option value="EE">EE — Categoria E (Anexo E)</option>
+        <option value="FF">FF — Categoria F (Anexo F)</option>
+        <option value="GG">GG — Categoria G (Anexo G)</option>
+        <option value="AJ">AJ — Categoria A (Anexo J)</option>
+        <option value="HJ">HJ — Categoria H (Anexo J)</option>
+        <option value="BJ">BJ — Categoria B (Anexo J)</option>
+        <option value="EJ">EJ — Categoria E (Anexo J)</option>
+        <option value="FJ">FJ — Categoria F (Anexo J)</option>
+        <option value="GJ">GJ — Categoria G (Anexo J)</option>
+      </select></td>
+      <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
+    `;
+    tbody.appendChild(tr);
+  };
+
+  function limparQuadro11Rosto() {
+    document.getElementById("q11Entidade").value = "";
+    document.getElementById("q11Nif").value = "";
+    document.getElementById("q11IRS").checked = false;
+    document.getElementById("q11IVA").checked = false;
+    document.getElementById("q11IVA").disabled = false;
+  }
+
+  function limparQuadro13Rosto() {
+    document.getElementById("q13Motivo").value = "";
+    document.getElementById("q13DataFacto").value = "";
+    document.querySelector("#tabelaQ13Rendimentos tbody").innerHTML = "";
+    atualizarQ13Campos();
+  }
+
+  function preencherQuadro11Rosto(q11) {
+    if (!q11) return;
+    document.getElementById("q11Entidade").value = q11.entidade !== undefined ? String(q11.entidade) : "";
+    document.getElementById("q11Nif").value = q11.nif || "";
+    document.getElementById("q11IRS").checked = !!q11.consignaIRS;
+    document.getElementById("q11IVA").checked = !!q11.consignaIVA;
+    atualizarQ11IVA();
+    if (q11.consignaIVA) document.getElementById("q11IVA").checked = true;
+  }
+
+  function preencherQuadro13Rosto(q13) {
+    if (!q13) return;
+    document.getElementById("q13Motivo").value = q13.motivo !== undefined ? String(q13.motivo) : "";
+    document.getElementById("q13DataFacto").value = q13.dataFacto || "";
+    const tbody = document.querySelector("#tabelaQ13Rendimentos tbody");
+    tbody.innerHTML = "";
+    (q13.rendimentosAnosAnteriores || []).forEach(l => {
+      adicionarLinhaQ13Rendimento();
+      const tr = tbody.lastElementChild;
+      tr.querySelector(".q13r-ano").value = l.anoRecebimento || "";
+      tr.querySelector(".q13r-categoria").value = l.categoriaRendimentos || "AA";
+    });
+    atualizarQ13Campos();
+  }
+
+  function lerQuadro11Rosto() {
+    const entidade = document.getElementById("q11Entidade").value;
+    const nif = document.getElementById("q11Nif").value.trim();
+    const consignaIRS = document.getElementById("q11IRS").checked;
+    const consignaIVA = document.getElementById("q11IVA").checked;
+    if (!entidade && !nif && !consignaIRS && !consignaIVA) return undefined;
+    return {
+      entidade: entidade ? Number(entidade) : undefined,
+      nif: nif || undefined,
+      consignaIRS: consignaIRS || undefined,
+      consignaIVA: consignaIVA || undefined
+    };
+  }
+
+  function lerQuadro13Rosto() {
+    const motivo = document.getElementById("q13Motivo").value;
+    const dataFacto = document.getElementById("q13DataFacto").value;
+    const rendimentosAnosAnteriores = [...document.querySelectorAll("#tabelaQ13Rendimentos tbody tr")]
+      .map(tr => ({
+        anoRecebimento: Number(tr.querySelector(".q13r-ano").value) || undefined,
+        categoriaRendimentos: tr.querySelector(".q13r-categoria").value
+      }))
+      .filter(l => l.anoRecebimento);
+    if (!motivo && !dataFacto && !rendimentosAnosAnteriores.length) return undefined;
+    return {
+      motivo: motivo ? Number(motivo) : undefined,
+      dataFacto: dataFacto || undefined,
+      rendimentosAnosAnteriores
+    };
+  }
+
   function lerAgregado() {
     const dependentes = [...document.querySelectorAll("#tabelaDependentes tbody tr")].map(tr => ({
       nif: tr.querySelector(".dep-nif").value,
@@ -13652,7 +13900,9 @@ if (typeof module !== "undefined" && module.exports) {
       residenciaFiscal: document.getElementById("residenciaFiscal").value || undefined,
       naturezaDeclaracao: document.getElementById("naturezaDeclaracao").value || undefined,
       associarIbanNif: document.getElementById("associarIbanNif").value || undefined,
-      dependentes
+      dependentes,
+      quadro11: lerQuadro11Rosto(),
+      quadro13: lerQuadro13Rosto()
     };
   }
 
@@ -13869,6 +14119,10 @@ if (typeof module !== "undefined" && module.exports) {
       document.getElementById("residenciaFiscal").value = dados.agregado.residenciaFiscal || "";
       document.getElementById("naturezaDeclaracao").value = dados.agregado.naturezaDeclaracao || "";
       document.getElementById("associarIbanNif").value = dados.agregado.associarIbanNif || "";
+      limparQuadro11Rosto();
+      preencherQuadro11Rosto(dados.agregado.quadro11);
+      limparQuadro13Rosto();
+      preencherQuadro13Rosto(dados.agregado.quadro13);
 
       document.querySelector("#tabelaDependentes tbody").innerHTML = "";
       dados.agregado.dependentes.forEach(dep => {

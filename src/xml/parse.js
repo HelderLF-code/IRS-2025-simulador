@@ -91,6 +91,53 @@ const RESIDENCIA_FISCAL_POR_COD = { "1": "continente", "2": "acores", "3": "made
 const NATUREZA_DECLARACAO_POR_COD = { "1": "primeira", "2": "substituicao" };
 const ASSOCIAR_IBAN_NIF_POR_COD = { "S": "sim", "N": "nao" };
 
+// Rosto, Quadro 11 (consignação do IRS/consignação do IVA suportado) — semântica
+// confirmada contra as instruções de preenchimento oficiais do Rosto: campo 1101
+// (comunidade religiosa ou IPSS), 1102 (pessoas coletivas de utilidade pública de fins
+// ambientais), 1103 (instituições culturais com estatuto de utilidade pública) e 1104
+// (associações juvenis/de carácter juvenil/de estudantes, só 0,5% do IRS) partilham uma
+// única tag fixa "Q11B01" (mesmo padrão de tag fixa + valor variável já confirmado no
+// Anexo L Quadro 6/7 e no Anexo B Quadro 13), com o valor 1/2/3/4 conforme o campo
+// assinalado — confirmado contra um exemplo real (só se viu o valor 2 preenchido). O NIF
+// da entidade e as caixas "IRS"/"IVA" (que não são mutuamente exclusivas — podem estar as
+// duas assinaladas) não apareceram preenchidos nesse exemplo nem em nenhum dos XML reais
+// vistos depois; os nomes de campo "Q11C02" (NIF), "Q11B01a" (IRS) e "Q11B01b" (IVA) são
+// uma extrapolação (o sufixo "a"/"b" em vez de incrementar o número do campo já foi visto
+// confirmado no Quadro 09, campo "Q09B01b") — por confirmar contra um exemplo preenchido.
+function parseQuadro11Rosto(q11) {
+  if (!temConteudo(q11)) return undefined;
+  const entidade = numeroOuUndefined(texto(q11, "Q11B01"));
+  const nif = texto(q11, "Q11C02");
+  const irsTxt = texto(q11, "Q11B01a");
+  const ivaTxt = texto(q11, "Q11B01b");
+  const consignaIRS = irsTxt === undefined ? undefined : irsTxt === "S";
+  const consignaIVA = ivaTxt === undefined ? undefined : ivaTxt === "S";
+  if (entidade === undefined && nif === undefined && consignaIRS === undefined && consignaIVA === undefined) return undefined;
+  return { entidade, nif, consignaIRS, consignaIVA };
+}
+
+// Rosto, Quadro 13 (prazos especiais) — semântica confirmada contra as instruções de
+// preenchimento oficiais: os campos 01 (n.º 2 do art.º 60.º CIRS), 02 (n.º 2 do art.º
+// 31.º-A), 03 (n.º 7 do art.º 44.º), 05 (n.º 3 do art.º 81.º — crédito de imposto por
+// dupla tributação) e 07 (suspensão do prazo de reinvestimento, n.º 6 do art.º 50.º da Lei
+// n.º 56/2023) partilham uma única tag fixa "Q13B01" com o valor do campo assinalado —
+// confirmado contra um exemplo real (só os valores 1/2/3/5/7 são possíveis; 4 e 6 não
+// entram neste grupo, por serem campos à parte). O campo 04 (data do facto, só relevante
+// para os motivos 1/2/3) é "Q13C04". O campo 06 (rendimentos de anos anteriores, n.º 3 do
+// art.º 74.º) é a lista "Rostoq13T01" — ano de recebimento e categoria dos rendimentos por
+// linha (códigos AA/HA/BB/EE/FF/GG — Anexos A/E/F/G nacionais — e AJ/HJ/BJ/EJ/FJ/GJ —
+// mesmas categorias no Anexo J); confirmado o nome do contentor, mas não os nomes exatos
+// dos campos de cada linha (por não ter aparecido preenchido em nenhum exemplo real).
+function parseQuadro13Rosto(q13) {
+  const motivo = numeroOuUndefined(texto(q13, "Q13B01"));
+  const dataFacto = texto(q13, "Q13C04");
+  const rendimentosAnosAnteriores = parseLinhasGenerico(filho(q13, "Rostoq13T01")).map(l => ({
+    anoRecebimento: numeroOuUndefined(l.AnoRecebimento), categoriaRendimentos: l.CategoriaRendimentos
+  }));
+  if (motivo === undefined && dataFacto === undefined && !rendimentosAnosAnteriores.length) return undefined;
+  return { motivo, dataFacto, rendimentosAnosAnteriores };
+}
+
 function parseRosto(rosto) {
   const q02 = filho(rosto, "Quadro02");
   const q03 = filho(rosto, "Quadro03");
@@ -99,6 +146,8 @@ function parseRosto(rosto) {
   const q08 = filho(rosto, "Quadro08");
   const q09 = filho(rosto, "Quadro09");
   const q10 = filho(rosto, "Quadro10");
+  const q11 = filho(rosto, "Quadro11");
+  const q13 = filho(rosto, "Quadro13");
 
   const tributacaoConjunta = texto(q05, "Q05B01") === "S";
 
@@ -114,14 +163,19 @@ function parseRosto(rosto) {
     residenciaFiscal: RESIDENCIA_FISCAL_POR_COD[texto(q08, "Q08B01")],
     naturezaDeclaracao: NATUREZA_DECLARACAO_POR_COD[texto(q10, "Q10B01")],
     associarIbanNif: ASSOCIAR_IBAN_NIF_POR_COD[texto(q09, "Q09B01")],
-    dependentes: parseDependentes(q06)
+    dependentes: parseDependentes(q06),
+    quadro11: parseQuadro11Rosto(q11),
+    quadro13: parseQuadro13Rosto(q13)
   };
 
   // Guarda tal como veio, para não perder dados nos quadros que a app ainda não edita
   // (ou não reconhece, no caso do Quadro08/10 — ver nota acima). Só se guarda passthrough
   // quando o quadro tem mesmo conteúdo (elementos filhos) — um quadro vazio
   // (<Quadro08/>) não é guardado, para que os campos reconhecidos (Q08B01/Q10B01) e
-  // editáveis na interface continuem a poder gerar o quadro a partir do zero.
+  // editáveis na interface continuem a poder gerar o quadro a partir do zero. O Quadro11 e
+  // o Quadro13 guardam-se sempre que tiverem conteúdo, mesmo quando reconhecidos, porque
+  // alguns dos seus campos (NIF/IRS/IVA do Quadro11; nomes de campo das linhas do Quadro13)
+  // ainda não estão confirmados contra um exemplo real preenchido.
   const passthrough = {};
   ["Quadro07", "Quadro08", "Quadro10", "Quadro11", "Quadro13"].forEach(nome => {
     const el = filho(rosto, nome);

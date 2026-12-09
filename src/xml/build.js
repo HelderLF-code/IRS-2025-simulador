@@ -59,7 +59,8 @@ const COD_RESIDENCIA_FISCAL = { continente: 1, acores: 2, madeira: 3 };
 const COD_NATUREZA_DECLARACAO = { primeira: 1, substituicao: 2 };
 
 function buildRosto(model) {
-  const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [] } = model.agregado;
+  const { ano, nifA, nifB, tributacaoConjunta, iban, residenciaFiscal, naturezaDeclaracao, associarIbanNif, dependentes = [],
+    quadro11: quadro11Model, quadro13: quadro13Model } = model.agregado;
   const passthrough = model.rostoPassthrough || {};
 
   const quadro04 = tributacaoConjunta ? `<Quadro04>${el("Q04B01", 1)}</Quadro04>` : `<Quadro04/>`;
@@ -117,6 +118,33 @@ function buildRosto(model) {
     : associarIbanNif === "nao" ? el("Q09B01", "N")
     : "";
 
+  // Quadro11 (consignação do IRS/IVA) e Quadro13 (prazos especiais): ver nota em parse.js
+  // sobre a confirmação contra as instruções de preenchimento oficiais do Rosto — campos
+  // 1101-1104 e 01/02/03/05/07 partilham, cada grupo, uma única tag fixa com o valor do
+  // campo assinalado (mesmo padrão do Anexo L Quadro 6/7 e do Anexo B Quadro 13). NIF/IRS/
+  // IVA do Quadro11 e os nomes de campo da lista do Quadro13 (Q06) são extrapolados, por
+  // isso o passthrough continua a ter prioridade quando existe (quadro importado com
+  // conteúdo que a interface ainda não editou).
+  const quadro11 = passthrough.Quadro11 || (quadro11Model && quadro11Model.entidade
+    ? `<Quadro11>` +
+      el("Q11B01", quadro11Model.entidade) +
+      (quadro11Model.nif ? el("Q11C02", quadro11Model.nif) : "") +
+      (quadro11Model.consignaIRS !== undefined ? el("Q11B01a", quadro11Model.consignaIRS ? "S" : "N") : "") +
+      (quadro11Model.consignaIVA !== undefined ? el("Q11B01b", quadro11Model.consignaIVA ? "S" : "N") : "") +
+      `</Quadro11>`
+    : `<Quadro11/>`);
+
+  const temQuadro13 = quadro13Model && (quadro13Model.motivo || (quadro13Model.rendimentosAnosAnteriores && quadro13Model.rendimentosAnosAnteriores.length));
+  const quadro13Xml = passthrough.Quadro13 || (temQuadro13
+    ? `<Quadro13>` +
+      (quadro13Model.motivo ? el("Q13B01", quadro13Model.motivo) : "") +
+      (quadro13Model.dataFacto ? el("Q13C04", quadro13Model.dataFacto) : "") +
+      listaComLinhas("Rostoq13T01", (quadro13Model.rendimentosAnosAnteriores || []).map(l => ({
+        AnoRecebimento: l.anoRecebimento, CategoriaRendimentos: l.categoriaRendimentos
+      }))) +
+      `</Quadro13>`
+    : `<Quadro13>${el("Rostoq13T01")}</Quadro13>`);
+
   return `<Rosto>` +
     `<QuadroInicio/>` +
     `<Quadro01>${el("Q01C01", 3697)}</Quadro01>` +
@@ -129,8 +157,8 @@ function buildRosto(model) {
     quadro08 +
     `<Quadro09>${el("Q09C01", iban)}${quadro09Extra}</Quadro09>` +
     quadro10 +
-    (passthrough.Quadro11 || `<Quadro11/>`) +
-    (passthrough.Quadro13 || `<Quadro13>${el("Rostoq13T01")}</Quadro13>`) +
+    quadro11 +
+    quadro13Xml +
     `</Rosto>`;
 }
 

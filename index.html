@@ -432,9 +432,63 @@
     </div>
   </div>
 </fieldset>
-<p><small class="hint">Os restantes quadros do Rosto (7 — ascendentes/colaterais, 11 — consignação
-do IRS/IVA, 13 — prazos especiais, e o Quadro 8B de não residentes) ainda não têm interface própria;
-ao importar uma declaração com dados nesses quadros, são preservados tal como estavam.</small></p>
+<p><small class="hint">Os restantes quadros do Rosto (7 — ascendentes/colaterais, e o Quadro 8B de
+não residentes) ainda não têm interface própria; ao importar uma declaração com dados nesses
+quadros, são preservados tal como estavam.</small></p>
+
+<details class="quadro"><summary>Consignação do IRS/IVA <small class="hint">(Rosto, Quadro 11 — opcional)</small></summary>
+<p class="aviso-topo">
+  Os nomes exatos dos campos XML deste quadro (NIF da entidade, quadro IRS, quadro IVA) não
+  foram confirmados num exemplo real — ao importar uma declaração com este quadro preenchido,
+  os dados originais são sempre preservados tal como estavam, em vez de reconstruídos.
+</p>
+<div class="row">
+  <div><label>Entidade beneficiária</label>
+    <select id="q11Entidade" onchange="atualizarQ11IVA()">
+      <option value="">(não indicado)</option>
+      <option value="1101">1101 — Comunidade religiosa / IPSS (1% do IRS)</option>
+      <option value="1102">1102 — Pessoa coletiva de utilidade pública de fins ambientais (1%)</option>
+      <option value="1103">1103 — Instituição cultural com estatuto de utilidade pública (1%)</option>
+      <option value="1104">1104 — Associação juvenil, de carácter juvenil ou de estudantes (0,5%)</option>
+    </select>
+  </div>
+  <div><label>NIF da entidade</label><input id="q11Nif" type="text" placeholder="opcional"></div>
+  <div><label><input id="q11IRS" type="checkbox"> Consignação do IRS liquidado</label></div>
+  <div><label><input id="q11IVA" type="checkbox"> Consignação do IVA suportado <small class="hint">(não disponível para 1104)</small></label></div>
+</div>
+</details>
+
+<details class="quadro"><summary>Prazos especiais <small class="hint">(Rosto, Quadro 13 — opcional)</small></summary>
+<p class="aviso-topo">
+  Os nomes exatos dos campos XML deste quadro não foram confirmados num exemplo real — ao
+  importar uma declaração com este quadro preenchido, os dados originais são sempre preservados
+  tal como estavam, em vez de reconstruídos.
+</p>
+<div class="row">
+  <div style="flex-grow:2"><label>Motivo</label>
+    <select id="q13Motivo" onchange="atualizarQ13Campos()">
+      <option value="">(não indicado)</option>
+      <option value="1">01 — VPT definitivo superior ao declarado no Anexo G / reposição integral de rendimentos / reconhecimento de benefícios fiscais fora de prazo</option>
+      <option value="2">02 — Substituição por VPT definitivo (Categoria B) conhecido após o prazo</option>
+      <option value="3">03 — Ajustamento ao valor de realização de mais-valias (Categoria G) por VPT definitivo conhecido após o prazo</option>
+      <option value="5">05 — Rendimentos de fonte estrangeira com crédito por dupla tributação, imposto só determinado até 31/12</option>
+      <option value="6">06 — Rendimentos de anos anteriores (art.º 74.º, n.º 3)</option>
+      <option value="7">07 — Suspensão do prazo para reinvestimento (art.º 10.º, n.º 5, al. b))</option>
+    </select>
+  </div>
+  <div id="q13CampoData"><label>Data do facto <small class="hint">(campo 04, motivos 01-03)</small></label><input id="q13DataFacto" type="date"></div>
+</div>
+<div id="q13TabelaRendimentos" style="display:none">
+  <p class="aviso-topo">Rendimentos de anos anteriores pagos/colocados à disposição em 2025 (art.º 74.º, n.º 3 do CIRS).</p>
+  <div class="tabela-scroll"><table id="tabelaQ13Rendimentos">
+    <thead><tr><th>Ano de recebimento</th><th>Categoria dos rendimentos</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <div class="ferramentas-tabela">
+    <button type="button" onclick="adicionarLinhaQ13Rendimento()">+ Adicionar linha</button>
+  </div>
+</div>
+</details>
 
 <details class="quadro" open><summary>Dependentes <small class="hint">(opcional)</small></summary>
 <p class="aviso-topo">
@@ -7377,6 +7431,118 @@ indicares, assume-se o escalão mais baixo.</small></p>
     };
   }
 
+  window.atualizarQ11IVA = function () {
+    const entidade = document.getElementById("q11Entidade").value;
+    const ivaCheckbox = document.getElementById("q11IVA");
+    if (entidade === "1104") {
+      ivaCheckbox.checked = false;
+      ivaCheckbox.disabled = true;
+    } else {
+      ivaCheckbox.disabled = false;
+    }
+  };
+
+  window.atualizarQ13Campos = function () {
+    const motivo = document.getElementById("q13Motivo").value;
+    document.getElementById("q13CampoData").style.display = ["1", "2", "3"].includes(motivo) ? "" : "none";
+    document.getElementById("q13TabelaRendimentos").style.display = motivo === "6" ? "" : "none";
+  };
+
+  window.adicionarLinhaQ13Rendimento = function () {
+    const tbody = document.querySelector("#tabelaQ13Rendimentos tbody");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input class="q13r-ano" type="number" size="6" placeholder="ex: 2023"></td>
+      <td><select class="q13r-categoria">
+        <option value="AA">AA — Categoria A (Anexo A)</option>
+        <option value="HA">HA — Categoria H (Anexo A)</option>
+        <option value="BB">BB — Categoria B (Anexo B)</option>
+        <option value="EE">EE — Categoria E (Anexo E)</option>
+        <option value="FF">FF — Categoria F (Anexo F)</option>
+        <option value="GG">GG — Categoria G (Anexo G)</option>
+        <option value="AJ">AJ — Categoria A (Anexo J)</option>
+        <option value="HJ">HJ — Categoria H (Anexo J)</option>
+        <option value="BJ">BJ — Categoria B (Anexo J)</option>
+        <option value="EJ">EJ — Categoria E (Anexo J)</option>
+        <option value="FJ">FJ — Categoria F (Anexo J)</option>
+        <option value="GJ">GJ — Categoria G (Anexo J)</option>
+      </select></td>
+      <td><button type="button" onclick="this.closest('tr').remove()">Remover</button></td>
+    `;
+    tbody.appendChild(tr);
+  };
+
+  function limparQuadro11Rosto() {
+    document.getElementById("q11Entidade").value = "";
+    document.getElementById("q11Nif").value = "";
+    document.getElementById("q11IRS").checked = false;
+    document.getElementById("q11IVA").checked = false;
+    document.getElementById("q11IVA").disabled = false;
+  }
+
+  function limparQuadro13Rosto() {
+    document.getElementById("q13Motivo").value = "";
+    document.getElementById("q13DataFacto").value = "";
+    document.querySelector("#tabelaQ13Rendimentos tbody").innerHTML = "";
+    atualizarQ13Campos();
+  }
+
+  function preencherQuadro11Rosto(q11) {
+    if (!q11) return;
+    document.getElementById("q11Entidade").value = q11.entidade !== undefined ? String(q11.entidade) : "";
+    document.getElementById("q11Nif").value = q11.nif || "";
+    document.getElementById("q11IRS").checked = !!q11.consignaIRS;
+    document.getElementById("q11IVA").checked = !!q11.consignaIVA;
+    atualizarQ11IVA();
+    if (q11.consignaIVA) document.getElementById("q11IVA").checked = true;
+  }
+
+  function preencherQuadro13Rosto(q13) {
+    if (!q13) return;
+    document.getElementById("q13Motivo").value = q13.motivo !== undefined ? String(q13.motivo) : "";
+    document.getElementById("q13DataFacto").value = q13.dataFacto || "";
+    const tbody = document.querySelector("#tabelaQ13Rendimentos tbody");
+    tbody.innerHTML = "";
+    (q13.rendimentosAnosAnteriores || []).forEach(l => {
+      adicionarLinhaQ13Rendimento();
+      const tr = tbody.lastElementChild;
+      tr.querySelector(".q13r-ano").value = l.anoRecebimento || "";
+      tr.querySelector(".q13r-categoria").value = l.categoriaRendimentos || "AA";
+    });
+    atualizarQ13Campos();
+  }
+
+  function lerQuadro11Rosto() {
+    const entidade = document.getElementById("q11Entidade").value;
+    const nif = document.getElementById("q11Nif").value.trim();
+    const consignaIRS = document.getElementById("q11IRS").checked;
+    const consignaIVA = document.getElementById("q11IVA").checked;
+    if (!entidade && !nif && !consignaIRS && !consignaIVA) return undefined;
+    return {
+      entidade: entidade ? Number(entidade) : undefined,
+      nif: nif || undefined,
+      consignaIRS: consignaIRS || undefined,
+      consignaIVA: consignaIVA || undefined
+    };
+  }
+
+  function lerQuadro13Rosto() {
+    const motivo = document.getElementById("q13Motivo").value;
+    const dataFacto = document.getElementById("q13DataFacto").value;
+    const rendimentosAnosAnteriores = [...document.querySelectorAll("#tabelaQ13Rendimentos tbody tr")]
+      .map(tr => ({
+        anoRecebimento: Number(tr.querySelector(".q13r-ano").value) || undefined,
+        categoriaRendimentos: tr.querySelector(".q13r-categoria").value
+      }))
+      .filter(l => l.anoRecebimento);
+    if (!motivo && !dataFacto && !rendimentosAnosAnteriores.length) return undefined;
+    return {
+      motivo: motivo ? Number(motivo) : undefined,
+      dataFacto: dataFacto || undefined,
+      rendimentosAnosAnteriores
+    };
+  }
+
   function lerAgregado() {
     const dependentes = [...document.querySelectorAll("#tabelaDependentes tbody tr")].map(tr => ({
       nif: tr.querySelector(".dep-nif").value,
@@ -7402,7 +7568,9 @@ indicares, assume-se o escalão mais baixo.</small></p>
       residenciaFiscal: document.getElementById("residenciaFiscal").value || undefined,
       naturezaDeclaracao: document.getElementById("naturezaDeclaracao").value || undefined,
       associarIbanNif: document.getElementById("associarIbanNif").value || undefined,
-      dependentes
+      dependentes,
+      quadro11: lerQuadro11Rosto(),
+      quadro13: lerQuadro13Rosto()
     };
   }
 
@@ -7619,6 +7787,10 @@ indicares, assume-se o escalão mais baixo.</small></p>
       document.getElementById("residenciaFiscal").value = dados.agregado.residenciaFiscal || "";
       document.getElementById("naturezaDeclaracao").value = dados.agregado.naturezaDeclaracao || "";
       document.getElementById("associarIbanNif").value = dados.agregado.associarIbanNif || "";
+      limparQuadro11Rosto();
+      preencherQuadro11Rosto(dados.agregado.quadro11);
+      limparQuadro13Rosto();
+      preencherQuadro13Rosto(dados.agregado.quadro13);
 
       document.querySelector("#tabelaDependentes tbody").innerHTML = "";
       dados.agregado.dependentes.forEach(dep => {

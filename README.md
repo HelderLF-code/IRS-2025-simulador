@@ -24,18 +24,40 @@ regenerar o `simulador-irs.html`.
   Quadros 1, 2, 3 (ano/NIF), 4/5 (tributação conjunta), 6 (dependentes, incluindo
   deficiência e guarda conjunta), 8A (residência fiscal — Continente/Açores/Madeira), 9
   (IBAN + "associar IBAN ao NIF"), 10 (natureza da declaração — 1.ª declaração/
-  substituição). Os nomes dos campos (`Q08B01`, `Q09B01`/`Q09B01b`, `Q10B01`) foram
-  **confirmados** contra um exemplo real (residente Continente, 1.ª declaração, associar
-  IBAN = Sim). O padrão observado: um quadro pode ter um único campo cujo valor é o
-  número do campo do papel assinalado (Quadro 4, 8A, 10, 13), e/ou vários campos
-  independentes com nomes próprios por grupo de escolha (Quadro 8B — não residente).
-  Quando o quadro importado já tem conteúdo (mesmo que inclua campos não modelados, como
-  o Quadro 8B de não residentes), esse conteúdo original tem sempre prioridade sobre o
-  valor calculado a partir dos campos da interface — só se gera a partir do zero quando o
-  quadro vem vazio. Quadro 7 (ascendentes/colaterais), Quadro 8B (não residentes), 11
-  (consignação do IRS/IVA) e 13 (prazos especiais) têm significado conhecido e nomes de
-  campo já confirmados num exemplo real (ver comentários em `src/xml/parse.js`), mas
-  ainda sem interface própria — os dados são preservados tal como vieram ao importar.
+  substituição), 11 (consignação do IRS/IVA) e 13 (prazos especiais). Os nomes dos campos
+  (`Q08B01`, `Q09B01`/`Q09B01b`, `Q10B01`) do Quadro 8A/9/10 foram **confirmados** contra
+  um exemplo real (residente Continente, 1.ª declaração, associar IBAN = Sim). O padrão
+  observado: um quadro pode ter um único campo cujo valor é o número do campo do papel
+  assinalado (Quadro 4, 8A, 10, 13), e/ou vários campos independentes com nomes próprios
+  por grupo de escolha (Quadro 8B — não residente). Quando o quadro importado já tem
+  conteúdo (mesmo que inclua campos não modelados, como o Quadro 8B de não residentes),
+  esse conteúdo original tem sempre prioridade sobre o valor calculado a partir dos campos
+  da interface — só se gera a partir do zero quando o quadro vem vazio. Quadro 7
+  (ascendentes/colaterais) e Quadro 8B (não residentes) têm significado conhecido mas ainda
+  sem interface própria — os dados são preservados tal como vieram ao importar. **Quadro 11
+  (consignação do IRS/IVA) e Quadro 13 (prazos especiais) já têm interface própria**,
+  construída a partir das instruções de preenchimento oficiais do Rosto fornecidas pelo
+  utilizador, mas com uma ressalva importante: o único exemplo real disponível tem ambos os
+  quadros vazios (`<Quadro11/>` e `<Quadro13><Rostoq13T01/></Quadro13>`), pelo que **nenhum
+  nome de campo foi confirmado contra dados reais preenchidos** — só se confirmou, de
+  caminho, que o nome da tabela de linhas do Quadro 13 (`Rostoq13T01`) está correto (é o
+  único elemento visível dentro de um Quadro13 vazio). O Quadro 11 identifica a entidade
+  beneficiária da consignação (1101 — comunidade religiosa/IPSS; 1102 — utilidade pública
+  de fins ambientais; 1103 — instituições culturais; 1104 — associações juvenis, elegível
+  só para 0,5% do IRS, nunca para o IVA) seguindo o mesmo padrão de "uma tag fixa, valor
+  igual ao número do campo assinalado" já confirmado no Quadro 10 (`Q11B01`); o NIF da
+  entidade e os dois quadros Sim/Não "IRS"/"IVA" (extrapolados como `Q11C02`/`Q11B01a`/
+  `Q11B01b`, por analogia com `Q09B01b`) **não estão confirmados**. O Quadro 13 segue o
+  mesmo padrão para o motivo (`Q13B01`, valores 01/02/03/05/06/07 das instruções oficiais)
+  e tem campo de data (`Q13C04`, campo 04, só relevante para os motivos 01-03) e, para o
+  motivo 06 (rendimentos de anos anteriores, art.º 74.º n.º 3), uma tabela de linhas
+  ano/categoria (códigos AA/HA/BB/EE/FF/GG/AJ/HJ/BJ/EJ/FJ/GJ, confirmados contra as
+  instruções oficiais) — os nomes dos campos de cada linha (`AnoRecebimento`,
+  `CategoriaRendimentos`) não estão confirmados. Porque estes nomes não estão confirmados,
+  e tal como no Quadro 8B, **o conteúdo original importado tem sempre prioridade** sobre o
+  valor reconstruído a partir da interface — só se gera a partir do zero quando o quadro
+  vem vazio, para nunca arriscar substituir um XML real por uma reconstrução com nomes de
+  campo errados.
 - Anexo A: Quadro 4 completo (rendimentos/retenções/contribuições, pagamentos por
   conta, outras deduções, seguros de desgaste rápido, incentivos fiscais, ex-residentes,
   IRS Jovem, estudantes dependentes).
@@ -722,8 +744,11 @@ perda de informação.
 
 ## Por confirmar / próximos passos
 
-1. **Rosto Quadros 7, 8B, 11, 13** — significado e nomes de campo já confirmados num
-   exemplo real (ver comentários em `src/xml/parse.js`), mas ainda sem interface própria.
+1. **Rosto Quadros 7 e 8B** — significado já conhecido, mas ainda sem interface própria.
+   **Rosto Quadros 11 e 13** — já têm interface própria (ver secção "Rosto" acima), mas os
+   nomes de campo do NIF/IRS/IVA do Quadro 11 e das linhas do Quadro 13 (ano/categoria)
+   continuam por confirmar contra um exemplo real preenchido — só o padrão de tag fixa do
+   motivo/entidade (`Q11B01`, `Q13B01`) e o nome da tabela `Rostoq13T01` estão confirmados.
 2. **Anexo B/SS com 2 sujeitos passivos** — confirmar como o segundo anexo se repete
    (atributo `id` com o NIF de cada titular) quando ambos têm rendimentos próprios nesse
    anexo. O Anexo J e o Anexo L já suportam um por titular (ver secções acima) — resolvido
