@@ -1239,7 +1239,6 @@ function parseModelo3XML(xmlTexto) {
   const anexoE = filho(raiz, "AnexoE");
   const anexoG = filho(raiz, "AnexoG");
   const anexoH = filho(raiz, "AnexoH");
-  const anexoJ = filho(raiz, "AnexoJ");
   const anexoL = filho(raiz, "AnexoL");
 
   const { agregado, rostoPassthrough } = parseRosto(rosto);
@@ -1248,8 +1247,37 @@ function parseModelo3XML(xmlTexto) {
   const { anexoE: anexoEModel } = parseAnexoE(anexoE);
   const { anexoG: anexoGModel, anexoGPassthrough } = parseAnexoG(anexoG);
   const { anexoH: anexoHModel, anexoHPassthrough } = parseAnexoH(anexoH);
-  const { anexoJ: anexoJModel, anexoJPassthrough } = parseAnexoJ(anexoJ);
-  const { anexoL: anexoLModel, anexoLPassthrough } = parseAnexoL(anexoL);
+
+  // O XML real pode ter um <AnexoJ>/<AnexoL> por sujeito passivo (um casal em que ambos têm
+  // rendimentos do estrangeiro ou um regime especial próprio) — associa-se cada instância ao
+  // titular A ou B comparando o atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a
+  // instância cujo id não corresponda a nenhum dos dois (ou quando há só uma, sem id
+  // reconhecível) é tratada como titular A, para compatibilidade com ficheiros mais antigos.
+  function repartirPorTitular(elementos, nifA, nifB, parseFn) {
+    const porTitular = {};
+    const passPorTitular = {};
+    let atribuidoA = false;
+    elementos.forEach(elAnexo => {
+      const id = elAnexo.getAttribute("id");
+      const titular = id === nifB && nifB ? "B" : (id === nifA || !atribuidoA) ? "A" : "B";
+      const { modelo, passthrough } = parseFn(elAnexo);
+      if (!porTitular[titular]) {
+        porTitular[titular] = modelo;
+        passPorTitular[titular] = passthrough;
+        if (titular === "A") atribuidoA = true;
+      }
+    });
+    return { porTitular, passPorTitular };
+  }
+
+  const anexosJEl = filhos(raiz, "AnexoJ");
+  const anexosLEl = filhos(raiz, "AnexoL");
+  const { porTitular: anexoJPorTitular, passPorTitular: anexoJPassthroughPorTitular } =
+    repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB,
+      el => { const r = parseAnexoJ(el); return { modelo: r.anexoJ, passthrough: r.anexoJPassthrough }; });
+  const { porTitular: anexoLPorTitular, passPorTitular: anexoLPassthroughPorTitular } =
+    repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB,
+      el => { const r = parseAnexoL(el); return { modelo: r.anexoL, passthrough: r.anexoLPassthrough }; });
   const anexosPassthrough = parseAnexosPassthrough(raiz);
 
   return {
@@ -1264,10 +1292,16 @@ function parseModelo3XML(xmlTexto) {
     anexoGPassthrough,
     anexoH: anexoHModel,
     anexoHPassthrough,
-    anexoJ: anexoJModel,
-    anexoJPassthrough,
-    anexoL: anexoLModel,
-    anexoLPassthrough,
+    // Forma singular (titular A), para compatibilidade com código existente — igual a
+    // `anexoJPorTitular.A`/`anexoLPorTitular.A`.
+    anexoJ: anexoJPorTitular.A,
+    anexoJPassthrough: anexoJPassthroughPorTitular.A,
+    anexoL: anexoLPorTitular.A,
+    anexoLPassthrough: anexoLPassthroughPorTitular.A,
+    anexoJPorTitular,
+    anexoJPassthroughPorTitular,
+    anexoLPorTitular,
+    anexoLPassthroughPorTitular,
     rostoPassthrough,
     anexosPassthrough
   };

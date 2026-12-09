@@ -56,6 +56,13 @@
   }
   small.hint { color: #8a8a84; }
 
+  .abas-titular { display: flex; gap: 6px; margin: 10px 0 16px; }
+  .abas-titular button {
+    background: var(--cor-fundo-subtil); border: 1px solid #d8d8d0; border-radius: 6px 6px 0 0;
+    padding: 7px 16px; font-size: 0.86rem; color: #4a4a46; cursor: pointer;
+  }
+  .abas-titular button.ativo { background: var(--cor-acento); border-color: var(--cor-acento); color: #fff; font-weight: 600; }
+
   .layout { display: flex; gap: 24px; align-items: flex-start; margin-top: 20px; }
   .barra-secoes { width: 180px; flex-shrink: 0; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 3px; }
   .barra-secoes button {
@@ -1762,29 +1769,26 @@ indicares, assume-se o escalão mais baixo.</small></p>
   (prediais) tem motor próprio — esta aplicação não tem um "Anexo F" nacional; Quadro 8
   (capitais) e Quadro 9 (mais-valias/incrementos patrimoniais, incluindo criptoativos)
   seguem o mesmo padrão da Categoria E/G nacionais. Todos dão direito a crédito de imposto
-  por dupla tributação internacional (art.º 81.º CIRS). Indica a quem pertence este anexo
-  (sujeito passivo A ou B) logo abaixo, no Quadro 3A. <strong>Fica fora do cálculo</strong>:
-  Quadro 10 (rendimentos de anos anteriores) e as informações complementares dos Quadros
-  4C/5C/6B — continuam capturadas e exportadas, sem efeito na estimativa.
+  por dupla tributação internacional (art.º 81.º CIRS). Cada sujeito passivo tem o seu
+  próprio Anexo J (como no XML real de um casal em que ambos têm rendimentos do
+  estrangeiro) — usa as abas abaixo para alternar entre titulares; os dados de cada um
+  ficam guardados ao trocar. <strong>Fica fora do cálculo</strong>: Quadro 10 (rendimentos
+  de anos anteriores) e as informações complementares dos Quadros 4C/5C/6B — continuam
+  capturadas e exportadas, sem efeito na estimativa.
 </p>
+
+<div class="abas-titular">
+  <button type="button" class="titular-tab-aj ativo" data-titular="A" onclick="trocarTitularAnexoJ('A')">Sujeito passivo A</button>
+  <button type="button" class="titular-tab-aj" data-titular="B" onclick="trocarTitularAnexoJ('B')">Sujeito passivo B</button>
+</div>
 
 <details class="quadro" open><summary>Identificação do titular do rendimento (Quadro 3A)</summary>
 <div class="row">
-  <div><label>NIF do titular <small class="hint">(campo 03 — em branco assume o sujeito passivo A)</small></label><input id="aj03Titular" size="10"></div>
+  <div><label>NIF do titular <small class="hint">(campo 03 — em branco assume o sujeito passivo da aba acima)</small></label><input id="aj03Titular" size="10"></div>
   <div><label>Nacionalidade 1 <small class="hint">(campo 04)</small></label><input id="aj03Nac1" size="4"></div>
   <div><label>Nacionalidade 2 <small class="hint">(campo 05)</small></label><input id="aj03Nac2" size="4"></div>
   <div><label>Nacionalidade 3 <small class="hint">(campo 06)</small></label><input id="aj03Nac3" size="4"></div>
 </div>
-<p class="aviso-topo">
-  O titular acima é o NIF oficial exportado no XML; para o cálculo da estimativa, indica
-  também a quem este anexo pertence (A ou B) — campo só de apoio ao cálculo, não exportado.
-</p>
-<div class="row">
-  <div><label>Titular deste anexo, para efeitos de cálculo</label>
-    <select id="ajTitularCalc"><option value="A">Sujeito passivo A</option><option value="B">Sujeito passivo B</option></select>
-  </div>
-</div>
-
 </details>
 <details class="grupo-quadros"><summary>Categoria A — Trabalho dependente (Quadros 4A-4E.1)</summary>
 <details class="quadro"><summary>Rendimentos de trabalho dependente (Quadro 4A — Categoria A)</summary>
@@ -2312,17 +2316,26 @@ indicares, assume-se o escalão mais baixo.</small></p>
   Para titulares com o estatuto de residente não habitual (RNH) ou beneficiários do regime
   de incentivo fiscal à investigação científica e inovação (IFICI, art.º 58.º-A EBF).
   Captura e exportação XML completas (nomes de campo confirmados contra um exemplo real).
-  O cálculo da estimativa já tem em conta: a taxa especial de 20% do IFICI sobre o rendimento
-  líquido aproximado das Categorias A/B nacionais (Quadro 4A/4B, com opção pelo englobamento
-  no Quadro 7); e a isenção com progressividade dos rendimentos do estrangeiro — RNH, apenas
-  Categorias A/B/H (regime transitório, de forma incondicional, confiando na elegibilidade
-  declarada); IFICI, Categorias A/B/E/F/G (art.º 81.º, n.º 4), aplicada a todo o Anexo J do
-  titular correspondente, por não existir no Anexo L uma tabela de cruzamento específica do
-  IFICI para o estrangeiro. Fica fora do cálculo: os Quadros 4C/4D (contabilidade organizada/
-  rendimentos imputados — sem Anexo C/D nesta aplicação), as condições específicas por
-  convenção (Quadro 6C) e o regime transitório do n.º 12 do art.º 72.º (Quadro 6B — já
-  revogado para 2025).
+  Cada sujeito passivo tem o seu próprio Anexo L — usa as abas abaixo para alternar entre
+  titulares; os dados de cada um ficam guardados ao trocar. O cálculo da estimativa já tem
+  em conta: a taxa especial de 20% sobre o rendimento líquido aproximado das Categorias A/B
+  nacionais (Quadro 4A/4B) — do IFICI (art.º 58.º-A, n.º 2, EBF), com opção pelo
+  englobamento no Quadro 7, ou do regime transitório do RNH (art.º 72.º, n.º 10, CIRS,
+  redação em vigor até 2019-10-01, preservada pelo art.º 329.º, n.º 2, da Lei n.º 2/2020),
+  com opção pelo englobamento no Quadro 6A; e a isenção com progressividade dos rendimentos
+  do estrangeiro — RNH, apenas Categorias A/B/H (regime transitório, de forma incondicional,
+  confiando na elegibilidade declarada); IFICI, Categorias A/B/E/F/G (art.º 81.º, n.º 4),
+  aplicada a todo o Anexo J do titular correspondente, por não existir no Anexo L uma tabela
+  de cruzamento específica do IFICI para o estrangeiro. Fica fora do cálculo: os Quadros
+  4C/4D (contabilidade organizada/rendimentos imputados — sem Anexo C/D nesta aplicação), as
+  condições específicas por convenção (Quadro 6C) e o regime transitório do n.º 12 do
+  art.º 72.º (Quadro 6B — já revogado para 2025).
 </p>
+
+<div class="abas-titular">
+  <button type="button" class="titular-tab-al ativo" data-titular="A" onclick="trocarTitularAnexoL('A')">Sujeito passivo A</button>
+  <button type="button" class="titular-tab-al" data-titular="B" onclick="trocarTitularAnexoL('B')">Sujeito passivo B</button>
+</div>
 
 <details class="quadro" open><summary>Regime (Quadro 1)</summary>
 <div class="row">
@@ -2334,18 +2347,9 @@ indicares, assume-se o escalão mais baixo.</small></p>
 </details>
 <details class="quadro"><summary>Identificação do titular (Quadro 3A) e atividade de elevado valor acrescentado (Quadro 3B)</summary>
 <div class="row">
-  <div><label>NIF do titular <small class="hint">(campo 03 — em branco assume o sujeito passivo A)</small></label><input id="alTitular" size="10"></div>
+  <div><label>NIF do titular <small class="hint">(campo 03 — em branco assume o sujeito passivo da aba acima)</small></label><input id="alTitular" size="10"></div>
   <div><label>Obteve o estatuto de RNH até 31/12/2019? <small class="hint">(campos 04/05, só se exerce atividade de elevado valor acrescentado)</small></label>
     <select id="alObteveRNHAte2019"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
-  </div>
-</div>
-<p class="aviso-topo">
-  O titular acima é o NIF oficial exportado no XML; para o cálculo da estimativa, indica
-  também a quem este anexo pertence (A ou B) — campo só de apoio ao cálculo, não exportado.
-</p>
-<div class="row">
-  <div><label>Titular deste anexo, para efeitos de cálculo</label>
-    <select id="alTitularCalc"><option value="A">Sujeito passivo A</option><option value="B">Sujeito passivo B</option></select>
   </div>
 </div>
 
@@ -3166,20 +3170,22 @@ if (typeof module !== "undefined" && module.exports) {
   // pensão de alimentos (código 405) à parte, com a sua taxa autónoma de 20%, quando não
   // houver opção pelo englobamento. `irsJovemAnexoB` (opcional) identifica qual titular
   // (A/B) é dono do Anexo B e o seu rendimento tributável pré-isenção, para combinar com o
-  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`. `estrangeiroAnexoJ`
-  // (opcional) soma ao mesmo titular o trabalho dependente e as pensões obtidos no
-  // estrangeiro (Anexo J, Quadros 4 e 5) — mesma dedução específica/exclusões do titular,
-  // já que a Categoria A e H nacionais partilham a mesma dedução por natureza do rendimento.
-  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB, estrangeiroAnexoJ) {
+  // limite de 55×IAS do IRS Jovem — ver `processarCategoriaATitular`. `estrangeiroAnexoJList`
+  // (opcional, um item por titular com Anexo J próprio) soma a cada titular o trabalho
+  // dependente e as pensões obtidos no estrangeiro (Anexo J, Quadros 4 e 5) — mesma dedução
+  // específica/exclusões do titular, já que a Categoria A e H nacionais partilham a mesma
+  // dedução por natureza do rendimento.
+  function processarCategoriaA(linhasAnexoA, regimesEspeciais, parametros, irsJovemAnexoB, estrangeiroAnexoJList) {
     const re = regimesEspeciais || {};
     const { porTitular, pensaoAlimentos405 } = agruparLinhasCategoriaAPorTitular(linhasAnexoA, re.optaEnglobamentoPensoesAlimentos);
     const extB = irsJovemAnexoB || {};
-    const extJ = estrangeiroAnexoJ || {};
 
-    if (extJ.titular && porTitular[extJ.titular]) {
-      porTitular[extJ.titular].normal += extJ.bruto || 0;
-      porTitular[extJ.titular].contribuicoes += extJ.contribuicoes || 0;
-    }
+    (estrangeiroAnexoJList || []).forEach(extJ => {
+      if (extJ && extJ.titular && porTitular[extJ.titular]) {
+        porTitular[extJ.titular].normal += extJ.bruto || 0;
+        porTitular[extJ.titular].contribuicoes += extJ.contribuicoes || 0;
+      }
+    });
 
     const A = processarCategoriaATitular(porTitular.A, re.A, parametros, extB.titular === "A" ? extB.baseIrsJovemExterna : 0);
     const B = processarCategoriaATitular(porTitular.B, re.B, parametros, extB.titular === "B" ? extB.baseIrsJovemExterna : 0);
@@ -3842,9 +3848,8 @@ if (typeof module !== "undefined" && module.exports) {
   //
   // Quadro 4 (trabalho dependente) + Quadro 5 (pensões): somam-se ao mesmo titular da
   // Categoria A nacional (`processarCategoriaA`), por partilharem a mesma dedução específica.
-  function processarAnexoJCategoriaAH(anexoJ) {
+  function processarAnexoJCategoriaAH(anexoJ, titular) {
     const j = anexoJ || {};
-    const titular = j.titularCalc === "B" ? "B" : "A";
     const linhas4 = (j.quadro04 && j.quadro04.linhas) || [];
     const linhas5 = (j.quadro05 && j.quadro05.linhas) || [];
     const somar = (linhas, campo) => linhas.reduce((acc, l) => acc + (Number(l[campo]) || 0), 0);
@@ -3861,9 +3866,8 @@ if (typeof module !== "undefined" && module.exports) {
   // nacional pertencente ao mesmo titular, aplicando os coeficientes do regime simplificado
   // por analogia de código (`coeficientesCategoriaBAnexoJ`) — sem a regra do "mínimo de
   // despesas" (não há Quadro 17 equivalente no Anexo J com despesas comprovadas a comparar).
-  function processarAnexoJCategoriaB(anexoJ, parametros) {
+  function processarAnexoJCategoriaB(anexoJ, parametros, titular) {
     const j = anexoJ || {};
-    const titular = j.titularCalc === "B" ? "B" : "A";
     const linhas = (j.quadro06 && j.quadro06.linhas) || [];
     const coeficientes = parametros.coeficientesCategoriaBAnexoJ || {};
     const coeficienteOmissao = parametros.coeficienteOmissao ?? 1;
@@ -4114,14 +4118,13 @@ if (typeof module !== "undefined" && module.exports) {
   // (Categoria B, só há uma por declaração nesta aplicação) a que pertencem, já que a dedução
   // específica/coeficiente do regime simplificado não são discrimináveis por atividade dentro
   // da mesma categoria. Sem efeito quando o regime não é "IFICI".
-  function processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros) {
+  function processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros, titular) {
     const taxa = parametros.taxaIFICICategoriaAB ?? 0.20;
     const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
     const l = anexoL || {};
     if (l.regime !== "IFICI" || !l.quadro04) return vazio;
 
-    const titular = l.titularCalc === "B" ? "B" : "A";
     const brutoA = (l.quadro04.linhasA || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
     const brutoB = (l.quadro04.linhasB || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
 
@@ -4160,7 +4163,7 @@ if (typeof module !== "undefined" && module.exports) {
   // quando o campo 09 estiver explicitamente assinalado. Mesma estrutura de cálculo que
   // `processarAnexoLIFICINacional` (Quadro 4, em vez do Quadro 7 do IFICI, para a opção
   // autónoma/englobamento).
-  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros) {
+  function processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros, titular) {
     const taxa = parametros.taxaRNHCategoriaAB ?? 0.20;
     const vazio = { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
       rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: taxa };
@@ -4168,7 +4171,6 @@ if (typeof module !== "undefined" && module.exports) {
     const q06 = l.quadro06 || {};
     if (l.regime !== "RNH" || q06.optaNovoRegime === true || !l.quadro04) return vazio;
 
-    const titular = l.titularCalc === "B" ? "B" : "A";
     const brutoA = (l.quadro04.linhasA || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
     const brutoB = (l.quadro04.linhasB || []).reduce((acc, x) => acc + (Number(x.rendimento) || 0), 0);
 
@@ -4200,14 +4202,15 @@ if (typeof module !== "undefined" && module.exports) {
   // próprio no Anexo L para RNH). IFICI (art.º 81.º, n.º 4, redação atual) cobre todas as
   // Categorias A/B/E/F/G do estrangeiro, sem exigir ligação à atividade qualificada no texto
   // da norma — como o Anexo L não tem tabela de cruzamento para o rendimento do estrangeiro do
-  // IFICI, trata-se todo o Anexo J do titular correspondente como isento. Em ambos os casos,
-  // exige-se que o titular do Anexo L (`titularCalc`) corresponda ao titular do Anexo J.
-  function calcularIsencaoAnexoLEstrangeiro(anexoL, titularAnexoJ) {
+  // IFICI, trata-se todo o Anexo J do titular correspondente como isento. Cada titular tem o
+  // seu próprio Anexo L (quando aplicável), pelo que o emparelhamento com o respetivo Anexo J
+  // é feito pelo chamador (um par por titular) — já não é preciso verificar a correspondência
+  // de titulares aqui.
+  function calcularIsencaoAnexoLEstrangeiro(anexoL) {
     const l = anexoL || {};
-    const titularMatch = !!l.regime && (l.titularCalc === "B" ? "B" : "A") === titularAnexoJ;
-    const isentoAH = titularMatch && (l.regime === "RNH" || l.regime === "IFICI");
-    const isentoEFG = titularMatch && l.regime === "IFICI";
-    return { titularMatch, isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
+    const isentoAH = l.regime === "RNH" || l.regime === "IFICI";
+    const isentoEFG = l.regime === "IFICI";
+    return { isentoAH, isentoB: isentoAH, isentoF: isentoEFG, isentoE: isentoEFG, isentoG: isentoEFG };
   }
 
   // Art.º 78.º-A do CIRS — ver nota em `deducaoDependentes` nos parâmetros. Ordena-se por
@@ -4238,24 +4241,59 @@ if (typeof module !== "undefined" && module.exports) {
     }, 0);
   }
 
-  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, anexoL, despesasEFatura, parametros }) {
+  // Processa o Anexo J e o Anexo L de UM titular (A ou B — cada um tem, no máximo, um de
+  // cada, à imagem do XML real da AT, que exporta um <AnexoJ>/<AnexoL> por sujeito passivo
+  // quando ambos têm rendimentos do estrangeiro ou um regime especial próprio).
+  function processarEstrangeiroTitular(anexoJ, anexoL, parametros, titular) {
+    const anexoJCategoriaAH = processarAnexoJCategoriaAH(anexoJ, titular);
+    const anexoJCategoriaB = processarAnexoJCategoriaB(anexoJ, parametros, titular);
+    const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
+    const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
+    const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
+    const isencaoAnexoL = calcularIsencaoAnexoLEstrangeiro(anexoL);
+    return { titular, anexoL, anexoJCategoriaAH, anexoJCategoriaB, anexoJCategoriaF, anexoJCategoriaE, anexoJCategoriaG, isencaoAnexoL };
+  }
+
+  // Combina os resultados do IFICI/RNH nacional de cada titular (ver
+  // `processarAnexoLIFICINacional`/`processarAnexoLRNHNacional`) num único objeto com a
+  // mesma forma, somando os valores aditivos — usado por `renderizarDemonstracaoLiquidacao`
+  // e por `letter.js`, que ainda não distinguem titulares nesta secção.
+  function combinarRegimeNacionalPorTitular(lista) {
+    return (lista || []).reduce((acc, r) => ({
+      brutoA: acc.brutoA + r.brutoA, liquidoA: acc.liquidoA + r.liquidoA,
+      brutoB: acc.brutoB + r.brutoB, liquidoB: acc.liquidoB + r.liquidoB,
+      optaEnglobamentoA: acc.optaEnglobamentoA || r.optaEnglobamentoA,
+      optaEnglobamentoB: acc.optaEnglobamentoB || r.optaEnglobamentoB,
+      rendimentoExcluidoDoEnglobamento: acc.rendimentoExcluidoDoEnglobamento + r.rendimentoExcluidoDoEnglobamento,
+      coletaEspecial: acc.coletaEspecial + r.coletaEspecial,
+      taxaEspecial: r.taxaEspecial
+    }), { brutoA: 0, liquidoA: 0, brutoB: 0, liquidoB: 0, optaEnglobamentoA: false, optaEnglobamentoB: false,
+      rendimentoExcluidoDoEnglobamento: 0, coletaEspecial: 0, taxaEspecial: 0.20 });
+  }
+
+  function calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros }) {
     const somaA = somaRendimentosCategoriaA(anexoA.linhas);
 
     const deducoesArt78 = calcularDeducoesArt78(despesasEFatura, agregado, parametros);
     const categoriaBPreJovem = calcularRendimentoCategoriaB(anexoB, deducoesArt78.totalDespesas, anexoA.regimesEspeciais, parametros);
-    const anexoJCategoriaAH = processarAnexoJCategoriaAH(anexoJ);
-    const anexoJCategoriaB = processarAnexoJCategoriaB(anexoJ, parametros);
-    const anexoJCategoriaF = processarAnexoJCategoriaF(anexoJ, parametros);
-    const anexoJCategoriaE = processarAnexoJCategoriaE(anexoJ, parametros);
-    const anexoJCategoriaG = processarAnexoJCategoriaG(anexoJ, parametros);
+
+    const anexosJ = anexoJPorTitular || {};
+    const anexosL = anexoLPorTitular || {};
+    const titulares = ["A", "B"].filter(t => anexosJ[t] || anexosL[t]);
+    const multiTitular = titulares.length > 1;
+    // Processa cada titular com Anexo J/L próprio; quando nenhum tiver dados, mantém o
+    // comportamento anterior através de um único titular "A" vazio.
+    const porTitularEstrangeiro = (titulares.length ? titulares : ["A"])
+      .map(t => processarEstrangeiroTitular(anexosJ[t], anexosL[t], parametros, t));
+    const somarTitulares = fn => porTitularEstrangeiro.reduce((acc, info) => acc + (fn(info) || 0), 0);
 
     // Anexo L — isenção dos rendimentos do estrangeiro (RNH/IFICI, ver
     // `calcularIsencaoAnexoLEstrangeiro`): quando aplicável à Categoria A/H, o rendimento do
-    // Anexo J não entra na Categoria A nacional deste titular (não passa o 5.º parâmetro).
-    const isencaoAnexoL = calcularIsencaoAnexoLEstrangeiro(anexoL, anexoJCategoriaAH.titular);
+    // Anexo J não entra na Categoria A nacional desse titular (não é passado a
+    // `processarCategoriaA`).
     const categoriaA = processarCategoriaA(anexoA.linhas, anexoA.regimesEspeciais, parametros,
       { titular: categoriaBPreJovem.titular, baseIrsJovemExterna: categoriaBPreJovem.tributavelPreJovem },
-      isencaoAnexoL.isentoAH ? undefined : anexoJCategoriaAH);
+      porTitularEstrangeiro.filter(info => !info.isencaoAnexoL.isentoAH).map(info => info.anexoJCategoriaAH));
     const isencaoIrsJovemB = (categoriaA.porTitular[categoriaBPreJovem.titular] || {}).isencaoIrsJovemExterna || 0;
     const categoriaB = {
       ...categoriaBPreJovem,
@@ -4267,18 +4305,24 @@ if (typeof module !== "undefined" && module.exports) {
     const categoriaGQuadro07 = calcularSaldoQuadro07AnexoG(anexoG && anexoG.quadro07);
     const categoriaGMobiliaria = calcularMaisValiasMobiliariasAnexoG(anexoG, parametros);
     const exclusaoPropIntelectualH = calcularExclusaoPropriedadeIntelectualAnexoH(anexoH, parametros);
-    const ificiNacional = processarAnexoLIFICINacional(anexoL, categoriaA, categoriaB, parametros);
-    const rnhNacional = processarAnexoLRNHNacional(anexoL, categoriaA, categoriaB, parametros);
+    porTitularEstrangeiro.forEach(info => {
+      info.ificiNacional = processarAnexoLIFICINacional(info.anexoL, categoriaA, categoriaB, parametros, info.titular);
+      info.rnhNacional = processarAnexoLRNHNacional(info.anexoL, categoriaA, categoriaB, parametros, info.titular);
+    });
+    const ificiNacional = combinarRegimeNacionalPorTitular(porTitularEstrangeiro.map(i => i.ificiNacional));
+    const rnhNacional = combinarRegimeNacionalPorTitular(porTitularEstrangeiro.map(i => i.rnhNacional));
 
     // Parcelas do Anexo J que entram no englobamento/coleta especial — 0 quando isentas
-    // (RNH/IFICI, Anexo L) em vez de seguirem o percurso normal (crédito de imposto).
-    const anexoJBEnglobavel = isencaoAnexoL.isentoB ? 0 : anexoJCategoriaB.rendimentoTributavel;
-    const anexoJFEnglobavel = isencaoAnexoL.isentoF ? 0 : anexoJCategoriaF.rendimentoEnglobado;
-    const anexoJEEnglobavel = isencaoAnexoL.isentoE ? 0 : anexoJCategoriaE.rendimentoEnglobado;
-    const anexoJGEnglobavel = isencaoAnexoL.isentoG ? 0 : anexoJCategoriaG.rendimentoEnglobado;
-    const anexoJFColetaEspecial = isencaoAnexoL.isentoF ? 0 : anexoJCategoriaF.coletaEspecial;
-    const anexoJEColetaEspecial = isencaoAnexoL.isentoE ? 0 : anexoJCategoriaE.coletaEspecial;
-    const anexoJGColetaEspecial = isencaoAnexoL.isentoG ? 0 : anexoJCategoriaG.coletaEspecial;
+    // (RNH/IFICI, Anexo L) em vez de seguirem o percurso normal (crédito de imposto). Somadas
+    // em todos os titulares (Categoria B/E/F/G não são discriminadas por titular na coleta,
+    // ao contrário da Categoria A/H).
+    const anexoJBEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoB ? 0 : info.anexoJCategoriaB.rendimentoTributavel);
+    const anexoJFEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoF ? 0 : info.anexoJCategoriaF.rendimentoEnglobado);
+    const anexoJEEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoE ? 0 : info.anexoJCategoriaE.rendimentoEnglobado);
+    const anexoJGEnglobavel = somarTitulares(info => info.isencaoAnexoL.isentoG ? 0 : info.anexoJCategoriaG.rendimentoEnglobado);
+    const anexoJFColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoF ? 0 : info.anexoJCategoriaF.coletaEspecial);
+    const anexoJEColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoE ? 0 : info.anexoJCategoriaE.coletaEspecial);
+    const anexoJGColetaEspecial = somarTitulares(info => info.isencaoAnexoL.isentoG ? 0 : info.anexoJCategoriaG.coletaEspecial);
 
     // Rendimento Global (englobamento): soma dos rendimentos líquidos de cada categoria —
     // a de Categoria A já vem líquida das exclusões por código (ex-residentes, rendas
@@ -4308,18 +4352,20 @@ if (typeof module !== "undefined" && module.exports) {
     // Rendimentos isentos do estrangeiro (RNH/IFICI, Anexo L) que, não entrando na coleta,
     // ainda contam para a taxa aplicada ao resto do rendimento coletável (isenção com
     // progressividade — ver `calcularIsencaoComProgressividade`). Aproxima-se o rendimento
-    // líquido da Categoria A/H isenta pela mesma proporção líquido/bruto do titular (já sem
-    // essa parcela, por não ter sido passada a `processarCategoriaA`) — a mesma proporção
-    // usada mais abaixo para o crédito de imposto quando não há isenção.
-    const titularAH = categoriaA.porTitular[anexoJCategoriaAH.titular] || { bruto: 0, liquido: 0 };
-    const fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
-    const rendimentoIsentoAH = isencaoAnexoL.isentoAH ? anexoJCategoriaAH.bruto * fatorLiquidoAH : 0;
-    const rendimentoIsentoB = isencaoAnexoL.isentoB ? anexoJCategoriaB.rendimentoTributavel : 0;
-    const rendimentoIsentoF = isencaoAnexoL.isentoF ? anexoJCategoriaF.rendimentoLiquido : 0;
-    const rendimentoIsentoE = isencaoAnexoL.isentoE ? anexoJCategoriaE.rendimentoBruto : 0;
-    const rendimentoIsentoG = isencaoAnexoL.isentoG
-      ? anexoJCategoriaG.obrigatorio.rendimentoLiquido + anexoJCategoriaG.opcional.rendimentoLiquido + anexoJCategoriaG.cripto.rendimentoLiquido
-      : 0;
+    // líquido da Categoria A/H isenta pela mesma proporção líquido/bruto do respetivo titular
+    // (já sem essa parcela, por não ter sido passada a `processarCategoriaA`) — a mesma
+    // proporção usada mais abaixo para o crédito de imposto quando não há isenção.
+    porTitularEstrangeiro.forEach(info => {
+      const titularAH = categoriaA.porTitular[info.titular] || { bruto: 0, liquido: 0 };
+      info.fatorLiquidoAH = titularAH.bruto > 0 ? titularAH.liquido / titularAH.bruto : 0;
+    });
+    const rendimentoIsentoAH = somarTitulares(info => info.isencaoAnexoL.isentoAH ? info.anexoJCategoriaAH.bruto * info.fatorLiquidoAH : 0);
+    const rendimentoIsentoB = somarTitulares(info => info.isencaoAnexoL.isentoB ? info.anexoJCategoriaB.rendimentoTributavel : 0);
+    const rendimentoIsentoF = somarTitulares(info => info.isencaoAnexoL.isentoF ? info.anexoJCategoriaF.rendimentoLiquido : 0);
+    const rendimentoIsentoE = somarTitulares(info => info.isencaoAnexoL.isentoE ? info.anexoJCategoriaE.rendimentoBruto : 0);
+    const rendimentoIsentoG = somarTitulares(info => info.isencaoAnexoL.isentoG
+      ? info.anexoJCategoriaG.obrigatorio.rendimentoLiquido + info.anexoJCategoriaG.opcional.rendimentoLiquido + info.anexoJCategoriaG.cripto.rendimentoLiquido
+      : 0);
     const rendimentoIsentoTotal = rendimentoIsentoAH + rendimentoIsentoB + rendimentoIsentoF + rendimentoIsentoE + rendimentoIsentoG;
 
     const numDependentes = (agregado.dependentes || []).length;
@@ -4344,30 +4390,99 @@ if (typeof module !== "undefined" && module.exports) {
     // estrangeiro é aproximado pela mesma proporção líquido/bruto apurada para o titular
     // dono do Anexo J (a dedução específica é comum a todo o rendimento desse titular, não
     // discriminável por origem geográfica). Categorias isentas (RNH/IFICI, Anexo L) ficam de
-    // fora — não há coleta portuguesa a abater com o imposto pago no estrangeiro.
+    // fora — não há coleta portuguesa a abater com o imposto pago no estrangeiro. O sufixo
+    // "— sujeito passivo X" só se acrescenta à descrição quando há mais do que um titular
+    // com Anexo J/L (para não alterar o texto das declarações de titular único).
     const entradasCredito = [];
-    if (!isencaoAnexoL.isentoAH) entradasCredito.push(
-      { label: "Categoria A/H (trabalho dependente e pensões)", rendimentoLiquido: anexoJCategoriaAH.bruto * fatorLiquidoAH, impostoEstrangeiro: anexoJCategoriaAH.impostoEstrangeiro, englobado: true });
-    if (!isencaoAnexoL.isentoB) entradasCredito.push(
-      { label: "Categoria B (empresarial/profissional)", rendimentoLiquido: anexoJCategoriaB.rendimentoTributavel, impostoEstrangeiro: anexoJCategoriaB.impostoEstrangeiro, englobado: true });
-    if (!isencaoAnexoL.isentoF) entradasCredito.push(
-      { label: "Categoria F (predial)", rendimentoLiquido: anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaF.impostoEstrangeiro, englobado: anexoJCategoriaF.optaEnglobamento, taxaEspecial: anexoJCategoriaF.taxaEspecial });
-    if (!isencaoAnexoL.isentoE) entradasCredito.push(
-      { label: "Categoria E (capitais)", rendimentoLiquido: anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: anexoJCategoriaE.impostoEstrangeiro, englobado: anexoJCategoriaE.optaEnglobamento, taxaEspecial: anexoJCategoriaE.taxaEspecial });
-    if (!isencaoAnexoL.isentoG) entradasCredito.push(
-      { label: "Categoria G — imóveis e outros incrementos obrigatórios", rendimentoLiquido: anexoJCategoriaG.obrigatorio.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.obrigatorio.impostoEstrangeiro, englobado: true },
-      { label: "Categoria G — partes sociais e outros incrementos", rendimentoLiquido: anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: anexoJCategoriaG.opcional.englobado, taxaEspecial: anexoJCategoriaG.opcional.taxaEspecial },
-      { label: "Categoria G — criptoativos", rendimentoLiquido: anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: anexoJCategoriaG.cripto.englobado, taxaEspecial: anexoJCategoriaG.cripto.taxaEspecial });
+    porTitularEstrangeiro.forEach(info => {
+      const sufixo = multiTitular ? ` — sujeito passivo ${info.titular}` : "";
+      if (!info.isencaoAnexoL.isentoAH) entradasCredito.push(
+        { label: `Categoria A/H (trabalho dependente e pensões)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaAH.bruto * info.fatorLiquidoAH, impostoEstrangeiro: info.anexoJCategoriaAH.impostoEstrangeiro, englobado: true });
+      if (!info.isencaoAnexoL.isentoB) entradasCredito.push(
+        { label: `Categoria B (empresarial/profissional)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaB.rendimentoTributavel, impostoEstrangeiro: info.anexoJCategoriaB.impostoEstrangeiro, englobado: true });
+      if (!info.isencaoAnexoL.isentoF) entradasCredito.push(
+        { label: `Categoria F (predial)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaF.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaF.impostoEstrangeiro, englobado: info.anexoJCategoriaF.optaEnglobamento, taxaEspecial: info.anexoJCategoriaF.taxaEspecial });
+      if (!info.isencaoAnexoL.isentoE) entradasCredito.push(
+        { label: `Categoria E (capitais)${sufixo}`, rendimentoLiquido: info.anexoJCategoriaE.rendimentoBruto, impostoEstrangeiro: info.anexoJCategoriaE.impostoEstrangeiro, englobado: info.anexoJCategoriaE.optaEnglobamento, taxaEspecial: info.anexoJCategoriaE.taxaEspecial });
+      if (!info.isencaoAnexoL.isentoG) entradasCredito.push(
+        { label: `Categoria G — imóveis e outros incrementos obrigatórios${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.obrigatorio.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.obrigatorio.impostoEstrangeiro, englobado: true },
+        { label: `Categoria G — partes sociais e outros incrementos${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.opcional.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.opcional.impostoEstrangeiro, englobado: info.anexoJCategoriaG.opcional.englobado, taxaEspecial: info.anexoJCategoriaG.opcional.taxaEspecial },
+        { label: `Categoria G — criptoativos${sufixo}`, rendimentoLiquido: info.anexoJCategoriaG.cripto.rendimentoLiquido, impostoEstrangeiro: info.anexoJCategoriaG.cripto.impostoEstrangeiro, englobado: info.anexoJCategoriaG.cripto.englobado, taxaEspecial: info.anexoJCategoriaG.cripto.taxaEspecial });
+    });
     const creditoImposto = calcularCreditoImpostoEstrangeiro(entradasCredito, coletaBruta, rendimentoColetavel);
 
     const coletaLiquida = Math.max(0, coletaLiquidaAntesCredito - creditoImposto.totalCredito);
 
     const retencoesFonte = categoriaA.retencoes + categoriaB.retencoes + categoriaE.retencoes +
-      anexoJCategoriaAH.retencoes + anexoJCategoriaB.retencoes + anexoJCategoriaE.retencoes;
+      somarTitulares(info => info.anexoJCategoriaAH.retencoes) + somarTitulares(info => info.anexoJCategoriaB.retencoes) + somarTitulares(info => info.anexoJCategoriaE.retencoes);
     const pagamentosPorConta = categoriaB.pagamentosPorConta;
     const retencoesTotais = retencoesFonte + pagamentosPorConta;
     const resultado = retencoesTotais - coletaLiquida; // positivo = reembolso, negativo = a pagar
     const taxaEfetiva = rendimentoLiquido > 0 ? coletaLiquida / rendimentoLiquido : 0;
+
+    // Combinações dos resultados por titular num único objeto por categoria, para quem ainda
+    // lê estes campos sem distinguir titulares (painel interno, carta ao cliente). `isentoX`
+    // só fica marcado como isento quando TODOS os titulares com rendimento nessa categoria o
+    // estão — num agregado com regimes diferentes por titular (ex.: só um dos dois é RNH), a
+    // secção correspondente da carta mostra o total dos dois titulares em vez de o esconder;
+    // o imposto apurado (`coletaLiquida`) já está sempre correto, por ser calculado por
+    // titular antes desta combinação.
+    const anexoJCategoriaAH = {
+      bruto: somarTitulares(i => i.anexoJCategoriaAH.bruto),
+      contribuicoes: somarTitulares(i => i.anexoJCategoriaAH.contribuicoes),
+      impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaAH.impostoEstrangeiro),
+      retencoes: somarTitulares(i => i.anexoJCategoriaAH.retencoes)
+    };
+    const anexoJCategoriaB = {
+      bruto: somarTitulares(i => i.anexoJCategoriaB.bruto),
+      rendimentoTributavel: somarTitulares(i => i.anexoJCategoriaB.rendimentoTributavel),
+      impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaB.impostoEstrangeiro),
+      retencoes: somarTitulares(i => i.anexoJCategoriaB.retencoes)
+    };
+    const anexoJCategoriaF = {
+      rendimentoLiquido: somarTitulares(i => i.anexoJCategoriaF.rendimentoLiquido),
+      impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaF.impostoEstrangeiro),
+      optaEnglobamento: anexoJFColetaEspecial <= 0.005 && anexoJFEnglobavel > 0.005,
+      rendimentoEnglobado: anexoJFEnglobavel,
+      coletaEspecial: anexoJFColetaEspecial,
+      taxaEspecial: parametros.taxaEspecialCategoriaFAnexoJ ?? 0.28
+    };
+    const anexoJCategoriaE = {
+      rendimentoBruto: somarTitulares(i => i.anexoJCategoriaE.rendimentoBruto),
+      impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaE.impostoEstrangeiro),
+      retencoes: somarTitulares(i => i.anexoJCategoriaE.retencoes),
+      optaEnglobamento: anexoJEColetaEspecial <= 0.005 && anexoJEEnglobavel > 0.005,
+      rendimentoEnglobado: anexoJEEnglobavel,
+      coletaEspecial: anexoJEColetaEspecial,
+      taxaEspecial: parametros.taxaEspecialCategoriaE ?? 0.28
+    };
+    const anexoJCategoriaG = {
+      rendimentoEnglobado: anexoJGEnglobavel,
+      coletaEspecial: anexoJGColetaEspecial,
+      taxaEspecial: parametros.taxaEspecialCategoriaE ?? 0.28,
+      obrigatorio: {
+        rendimentoLiquido: somarTitulares(i => i.anexoJCategoriaG.obrigatorio.rendimentoLiquido),
+        impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaG.obrigatorio.impostoEstrangeiro), englobado: true
+      },
+      opcional: {
+        rendimentoLiquido: somarTitulares(i => i.anexoJCategoriaG.opcional.rendimentoLiquido),
+        impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaG.opcional.impostoEstrangeiro),
+        englobado: porTitularEstrangeiro.some(i => i.anexoJCategoriaG.opcional.englobado)
+      },
+      cripto: {
+        rendimentoLiquido: somarTitulares(i => i.anexoJCategoriaG.cripto.rendimentoLiquido),
+        impostoEstrangeiro: somarTitulares(i => i.anexoJCategoriaG.cripto.impostoEstrangeiro),
+        englobado: porTitularEstrangeiro.some(i => i.anexoJCategoriaG.cripto.englobado)
+      }
+    };
+    const isencaoAnexoL = {
+      isentoAH: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoAH || i.anexoJCategoriaAH.bruto <= 0.005),
+      isentoB: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoB || i.anexoJCategoriaB.rendimentoTributavel <= 0.005),
+      isentoF: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoF || i.anexoJCategoriaF.rendimentoLiquido <= 0.005),
+      isentoE: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoE || i.anexoJCategoriaE.rendimentoBruto <= 0.005),
+      isentoG: porTitularEstrangeiro.every(i => i.isencaoAnexoL.isentoG ||
+        (i.anexoJCategoriaG.obrigatorio.rendimentoLiquido + i.anexoJCategoriaG.opcional.rendimentoLiquido + i.anexoJCategoriaG.cripto.rendimentoLiquido) <= 0.005)
+    };
 
     return {
       rendimentoBrutoA: somaA.rendimentos,
@@ -4395,6 +4510,8 @@ if (typeof module !== "undefined" && module.exports) {
       ificiNacional,
       rnhNacional,
       isencaoAnexoL,
+      porTitularEstrangeiro,
+      multiTitular,
       rendimentoIsentoEstrangeiro: {
         AH: rendimentoIsentoAH, B: rendimentoIsentoB, F: rendimentoIsentoF, E: rendimentoIsentoE, G: rendimentoIsentoG,
         total: rendimentoIsentoTotal
@@ -6127,10 +6244,10 @@ function temDadosQuadro11AnexoJ(q11) {
 // prediais), Quadro 8 (categoria E — capitais), Quadro 9 (categoria G — mais-valias e
 // outros incrementos patrimoniais), Quadro 10 (rendimentos de anos anteriores — nomes de
 // campo das linhas não confirmados, ver nota acima) e Quadro 11 (contas no estrangeiro).
-function buildAnexoJ(model) {
+function buildAnexoJ(model, titularNifPorOmissao, j, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const j = model.anexoJ || {};
-  const pass = model.anexoJPassthrough || {};
+  j = j || {};
+  pass = pass || {};
   const campoC02 = tributacaoConjunta ? el("AnexoJq03C02", nifB) : "";
   const nacionalidades = j.nacionalidades || [];
   // Campos 04/05/06 (nacionalidades) são omitidos por completo quando não preenchidos —
@@ -6140,8 +6257,9 @@ function buildAnexoJ(model) {
     .slice(0, 3)
     .map((n, idx) => n ? el(`AnexoJq03C0${4 + idx}`, n) : "")
     .join("");
+  const titularNif = j.titularNif || titularNifPorOmissao;
   const quadro03 = `<Quadro03>` +
-    el("AnexoJq03C01", nifA) + campoC02 + el("AnexoJq03C03", j.titularNif || nifA) +
+    el("AnexoJq03C01", nifA) + campoC02 + el("AnexoJq03C03", titularNif) +
     camposNacionalidade +
     `</Quadro03>`;
 
@@ -6154,7 +6272,7 @@ function buildAnexoJ(model) {
   const quadro10 = temDadosQuadro10AnexoJ(j.quadro10) ? buildQuadro10AnexoJ(j.quadro10) : (pass.Quadro10 || `<Quadro10/>`);
   const quadro11 = temDadosQuadro11AnexoJ(j.quadro11) ? buildQuadro11AnexoJ(j.quadro11) : (pass.Quadro11 || `<Quadro11/>`);
 
-  return `<AnexoJ id="${esc(nifA)}">` +
+  return `<AnexoJ id="${esc(titularNif)}">` +
     `<Quadro02>${el("AnexoJq02C01", ano)}</Quadro02>` +
     quadro03 +
     quadro04 +
@@ -6166,6 +6284,21 @@ function buildAnexoJ(model) {
     quadro10 +
     quadro11 +
     `</AnexoJ>`;
+}
+
+// Gera um <AnexoJ> por titular. `model.anexoJPorTitular` ({A, B}, cada um opcional) é a
+// forma multi-titular — um por sujeito passivo, como no XML real de um casal em que ambos
+// têm rendimentos do estrangeiro; quando ausente, cai para a forma singular antiga
+// (`model.anexoJ`/`model.anexoJPassthrough`, sempre tratada como titular A), para
+// compatibilidade com código e testes existentes. O titular A sai sempre (mesmo vazio, à
+// imagem do comportamento anterior); o titular B só sai quando tiver dados próprios.
+function buildAnexoJTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoJPorTitular || { A: model.anexoJ };
+  const passPorTitular = model.anexoJPassthroughPorTitular || { A: model.anexoJPassthrough };
+  const partes = [buildAnexoJ(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoJ(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 // Anexo L (residente não habitual / incentivo fiscal à investigação científica e inovação —
@@ -6316,17 +6449,18 @@ function temDadosQuadro07AnexoL(q07) {
 // Anexo L (residente não habitual / incentivo fiscal à investigação científica e inovação),
 // 7 quadros, todos com interface própria. Nomes de campo confirmados contra um exemplo
 // real, exceto onde assinalado nas notas acima.
-function buildAnexoL(model) {
+function buildAnexoL(model, titularNifPorOmissao, l, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const l = model.anexoL || {};
-  const pass = model.anexoLPassthrough || {};
+  l = l || {};
+  pass = pass || {};
 
   const quadro01 = `<Quadro01>` +
     (l.regime === "RNH" ? el("AnexoLq01B01", 1) : l.regime === "IFICI" ? el("AnexoLq01B02", 2) : "") +
     `</Quadro01>`;
   const campoC02 = tributacaoConjunta ? el("AnexoLq03C02", nifB) : "";
+  const titularNif = l.titularNif || titularNifPorOmissao;
   const quadro03 = `<Quadro03>` +
-    el("AnexoLq03C01", nifA) + campoC02 + el("AnexoLq03C03", l.titularNif || nifA) +
+    el("AnexoLq03C01", nifA) + campoC02 + el("AnexoLq03C03", titularNif) +
     (l.obteveEstatutoRNHAte2019 !== undefined ? el("AnexoLq03B04", l.obteveEstatutoRNHAte2019 ? "S" : "N") : "") +
     `</Quadro03>`;
 
@@ -6335,7 +6469,7 @@ function buildAnexoL(model) {
   const quadro06 = temDadosQuadro06AnexoL(l.quadro06) ? buildQuadro06AnexoL(l.quadro06) : (pass.Quadro06 || `<Quadro06/>`);
   const quadro07 = temDadosQuadro07AnexoL(l.quadro07) ? buildQuadro07AnexoL(l.quadro07) : (pass.Quadro07 || `<Quadro07/>`);
 
-  return `<AnexoL id="${esc(nifA)}">` +
+  return `<AnexoL id="${esc(titularNif)}">` +
     quadro01 +
     `<Quadro02>${el("AnexoLq02C01", ano)}</Quadro02>` +
     quadro03 +
@@ -6344,6 +6478,18 @@ function buildAnexoL(model) {
     quadro06 +
     quadro07 +
     `</AnexoL>`;
+}
+
+// Gera um <AnexoL> por titular, à imagem de `buildAnexoJTodos` — titular A sai sempre
+// (mesmo vazio), titular B só quando tiver dados próprios (`model.anexoLPorTitular`); cai
+// para a forma singular antiga (`model.anexoL`/`model.anexoLPassthrough`) quando ausente.
+function buildAnexoLTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoLPorTitular || { A: model.anexoL };
+  const passPorTitular = model.anexoLPassthroughPorTitular || { A: model.anexoLPassthrough };
+  const partes = [buildAnexoL(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoL(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 function buildAnexoSS(model) {
@@ -6374,8 +6520,8 @@ function buildModelo3XML(model) {
     partes.push(buildAnexoG(model));
     partes.push(pass.AnexoG1 || buildAnexoEsqueleto("AnexoG1", "AnexoG1", model, ["04", "05", "06", "07", "08"], true));
     partes.push(buildAnexoH(model));
-    partes.push(buildAnexoJ(model));
-    partes.push(buildAnexoL(model));
+    partes.push(buildAnexoJTodos(model));
+    partes.push(buildAnexoLTodos(model));
     partes.push(pass.AnexoSS || buildAnexoSS(model));
   }
 
@@ -7636,7 +7782,6 @@ function parseModelo3XML(xmlTexto) {
   const anexoE = filho(raiz, "AnexoE");
   const anexoG = filho(raiz, "AnexoG");
   const anexoH = filho(raiz, "AnexoH");
-  const anexoJ = filho(raiz, "AnexoJ");
   const anexoL = filho(raiz, "AnexoL");
 
   const { agregado, rostoPassthrough } = parseRosto(rosto);
@@ -7645,8 +7790,37 @@ function parseModelo3XML(xmlTexto) {
   const { anexoE: anexoEModel } = parseAnexoE(anexoE);
   const { anexoG: anexoGModel, anexoGPassthrough } = parseAnexoG(anexoG);
   const { anexoH: anexoHModel, anexoHPassthrough } = parseAnexoH(anexoH);
-  const { anexoJ: anexoJModel, anexoJPassthrough } = parseAnexoJ(anexoJ);
-  const { anexoL: anexoLModel, anexoLPassthrough } = parseAnexoL(anexoL);
+
+  // O XML real pode ter um <AnexoJ>/<AnexoL> por sujeito passivo (um casal em que ambos têm
+  // rendimentos do estrangeiro ou um regime especial próprio) — associa-se cada instância ao
+  // titular A ou B comparando o atributo "id" (NIF do titular) com `agregado.nifA`/`nifB`; a
+  // instância cujo id não corresponda a nenhum dos dois (ou quando há só uma, sem id
+  // reconhecível) é tratada como titular A, para compatibilidade com ficheiros mais antigos.
+  function repartirPorTitular(elementos, nifA, nifB, parseFn) {
+    const porTitular = {};
+    const passPorTitular = {};
+    let atribuidoA = false;
+    elementos.forEach(elAnexo => {
+      const id = elAnexo.getAttribute("id");
+      const titular = id === nifB && nifB ? "B" : (id === nifA || !atribuidoA) ? "A" : "B";
+      const { modelo, passthrough } = parseFn(elAnexo);
+      if (!porTitular[titular]) {
+        porTitular[titular] = modelo;
+        passPorTitular[titular] = passthrough;
+        if (titular === "A") atribuidoA = true;
+      }
+    });
+    return { porTitular, passPorTitular };
+  }
+
+  const anexosJEl = filhos(raiz, "AnexoJ");
+  const anexosLEl = filhos(raiz, "AnexoL");
+  const { porTitular: anexoJPorTitular, passPorTitular: anexoJPassthroughPorTitular } =
+    repartirPorTitular(anexosJEl, agregado.nifA, agregado.nifB,
+      el => { const r = parseAnexoJ(el); return { modelo: r.anexoJ, passthrough: r.anexoJPassthrough }; });
+  const { porTitular: anexoLPorTitular, passPorTitular: anexoLPassthroughPorTitular } =
+    repartirPorTitular(anexosLEl, agregado.nifA, agregado.nifB,
+      el => { const r = parseAnexoL(el); return { modelo: r.anexoL, passthrough: r.anexoLPassthrough }; });
   const anexosPassthrough = parseAnexosPassthrough(raiz);
 
   return {
@@ -7661,10 +7835,16 @@ function parseModelo3XML(xmlTexto) {
     anexoGPassthrough,
     anexoH: anexoHModel,
     anexoHPassthrough,
-    anexoJ: anexoJModel,
-    anexoJPassthrough,
-    anexoL: anexoLModel,
-    anexoLPassthrough,
+    // Forma singular (titular A), para compatibilidade com código existente — igual a
+    // `anexoJPorTitular.A`/`anexoLPorTitular.A`.
+    anexoJ: anexoJPorTitular.A,
+    anexoJPassthrough: anexoJPassthroughPorTitular.A,
+    anexoL: anexoLPorTitular.A,
+    anexoLPassthrough: anexoLPassthroughPorTitular.A,
+    anexoJPorTitular,
+    anexoJPassthroughPorTitular,
+    anexoLPorTitular,
+    anexoLPassthroughPorTitular,
     rostoPassthrough,
     anexosPassthrough
   };
@@ -10126,6 +10306,18 @@ if (typeof module !== "undefined" && module.exports) {
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
   let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {} };
 
+  // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
+  // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
+  // estrangeiro ou um regime especial próprio. O formulário mostra sempre UM titular de
+  // cada vez (ver `trocarTitularAnexoJ`/`trocarTitularAnexoL`); os dados do titular que não
+  // está visível ficam guardados aqui.
+  let anexoJPorTitular = { A: undefined, B: undefined };
+  let anexoLPorTitular = { A: undefined, B: undefined };
+  let anexoJPassthroughPorTitular = { A: {}, B: {} };
+  let anexoLPassthroughPorTitular = { A: {}, B: {} };
+  let anexoJTitularAtivo = "A";
+  let anexoLTitularAtivo = "A";
+
   document.getElementById("tributacaoConjunta").addEventListener("change", (e) => {
     document.getElementById("campoNifB").style.display = e.target.checked ? "flex" : "none";
     document.getElementById("aRegimesLinhaB").style.display = e.target.checked ? "flex" : "none";
@@ -12496,7 +12688,6 @@ if (typeof module !== "undefined" && module.exports) {
 
   function lerAnexoJ() {
     const titularNif = document.getElementById("aj03Titular").value || undefined;
-    const titularCalc = document.getElementById("ajTitularCalc").value || "A";
     const nacionalidades = [
       document.getElementById("aj03Nac1").value,
       document.getElementById("aj03Nac2").value,
@@ -12579,7 +12770,7 @@ if (typeof module !== "undefined" && module.exports) {
     const temDados = titularNif || nacionalidades.length || quadro04 || quadro05 || quadro06 || quadro07 || quadro08 || quadro09 || quadro10 || quadro11;
     if (!temDados) return undefined;
 
-    return { titularNif, titularCalc, nacionalidades, quadro04, quadro05, quadro06, quadro07, quadro08, quadro09, quadro10, quadro11 };
+    return { titularNif, nacionalidades, quadro04, quadro05, quadro06, quadro07, quadro08, quadro09, quadro10, quadro11 };
   }
 
   window.adicionarLinhaAnexoL04A = function () {
@@ -12759,7 +12950,6 @@ if (typeof module !== "undefined" && module.exports) {
   function lerAnexoL() {
     const regime = document.getElementById("alRegime").value || undefined;
     const titularNif = document.getElementById("alTitular").value || undefined;
-    const titularCalc = document.getElementById("alTitularCalc").value || "A";
     const obteveRNHValor = document.getElementById("alObteveRNHAte2019").value;
     const obteveEstatutoRNHAte2019 = obteveRNHValor === "" ? undefined : obteveRNHValor === "S";
 
@@ -12807,8 +12997,454 @@ if (typeof module !== "undefined" && module.exports) {
       quadro04 || quadro05 || quadro06 || quadro07;
     if (!temDados) return undefined;
 
-    return { regime, titularNif, titularCalc, obteveEstatutoRNHAte2019, quadro04, quadro05, quadro06, quadro07 };
+    return { regime, titularNif, obteveEstatutoRNHAte2019, quadro04, quadro05, quadro06, quadro07 };
   }
+
+  // Extrai do Anexo J importado a "linha" do Quadro 03A (identificação do titular) e as
+  // "limpar"/"preencher" usadas tanto na importação como ao trocar de titular ativo (ver
+  // `trocarTitularAnexoJ`). Espelham, uma a uma, as tags lidas por `lerAnexoJ`.
+  function limparAnexoJ() {
+    document.getElementById("aj03Titular").value = "";
+    document.getElementById("aj03Nac1").value = "";
+    document.getElementById("aj03Nac2").value = "";
+    document.getElementById("aj03Nac3").value = "";
+    document.querySelector("#tabelaAnexoJ04A tbody").innerHTML = "";
+    document.getElementById("aj04bPagamentosConta").value = "";
+    document.querySelector("#tabelaAnexoJ04C tbody").innerHTML = "";
+    document.getElementById("aj04dAno").value = "";
+    document.getElementById("aj04eAnoConclusao").value = "";
+    document.getElementById("aj04eNivelQNQ").value = "";
+    document.getElementById("aj04eNifEstabelecimento").value = "";
+    document.getElementById("aj04eCodPais").value = "";
+    document.getElementById("aj04e1OptaIrsJovem").value = "";
+    document.querySelector("#tabelaAnexoJ05A tbody").innerHTML = "";
+    document.getElementById("aj05bPagamentosConta").value = "";
+    document.querySelector("#tabelaAnexoJ05C tbody").innerHTML = "";
+    document.getElementById("aj05dOptaEnglobamento").value = "";
+    document.querySelector("#tabelaAnexoJ06A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ06B tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ07A tbody").innerHTML = "";
+    document.getElementById("aj07bOptaEnglobamento").value = "";
+    document.getElementById("aj07cPagamentosConta").value = "";
+    document.querySelector("#tabelaAnexoJ08A tbody").innerHTML = "";
+    document.getElementById("aj08bOptaEnglobamento").value = "";
+    document.querySelector("#tabelaAnexoJ091A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ091B tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ092A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ092A1 tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ092B tbody").innerHTML = "";
+    document.getElementById("aj092cOptaEnglobamento").value = "";
+    document.getElementById("aj093PagamentosConta").value = "";
+    document.querySelector("#tabelaAnexoJ094A tbody").innerHTML = "";
+    document.getElementById("aj094bOptaEnglobamento").value = "";
+    document.querySelector("#tabelaAnexoJ10A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ10B tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ11T01 tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoJ11T02 tbody").innerHTML = "";
+  }
+
+  function limparAnexoL() {
+    document.getElementById("alRegime").value = "";
+    document.getElementById("alTitular").value = "";
+    document.getElementById("alObteveRNHAte2019").value = "";
+    document.querySelector("#tabelaAnexoL04A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoL04B tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoL04C tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoL04D tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoL05A tbody").innerHTML = "";
+    document.querySelector("#tabelaAnexoL05B tbody").innerHTML = "";
+    document.getElementById("al06aCatA").value = "";
+    document.getElementById("al06aCatB").value = "";
+    document.getElementById("al06bTornouResidente").value = "";
+    document.getElementById("al06bOptaNovoRegime").value = "";
+    document.getElementById("al06bOpcaoQ5B").value = "";
+    document.getElementById("al06cMetodoQ6C1").value = "";
+    document.getElementById("al06cMetodoQ6C2").value = "";
+    document.getElementById("al07CatA").value = "";
+    document.getElementById("al07CatB").value = "";
+  }
+
+  function preencherAnexoJ(j) {
+    if (!j) return;
+    document.getElementById("aj03Titular").value = j.titularNif || "";
+    const nac = j.nacionalidades || [];
+    document.getElementById("aj03Nac1").value = nac[0] || "";
+    document.getElementById("aj03Nac2").value = nac[1] || "";
+    document.getElementById("aj03Nac3").value = nac[2] || "";
+
+    if (j.quadro04) {
+      const q4 = j.quadro04;
+      (q4.linhas || []).forEach(l => {
+        adicionarLinhaAnexoJ04A();
+        const tr = document.querySelector("#tabelaAnexoJ04A tbody tr:last-child");
+        tr.querySelector(".aj04a-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj04a-pais").value = l.codPais || "";
+        tr.querySelector(".aj04a-rendimento").value = l.rendimentoBruto || "";
+        tr.querySelector(".aj04a-contribsocial").value = l.contribSocial || "";
+        tr.querySelector(".aj04a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+        tr.querySelector(".aj04a-nif").value = l.nif || "";
+        tr.querySelector(".aj04a-retencaofonte").value = l.retencaoFonte || "";
+        tr.querySelector(".aj04a-retencaosobretaxa").value = l.retencaoSobretaxa || "";
+      });
+      document.getElementById("aj04bPagamentosConta").value = q4.pagamentosPorConta || "";
+      (q4.complementar || []).forEach(c => {
+        adicionarLinhaAnexoJ04C();
+        const tr = document.querySelector("#tabelaAnexoJ04C tbody tr:last-child");
+        tr.querySelector(".aj04c-linha").value = c.codLinhaQ4A || "";
+        tr.querySelector(".aj04c-pais").value = c.codPais || "";
+        tr.querySelector(".aj04c-diasmenor").checked = !!c.diasPermanenciaMenor;
+        tr.querySelector(".aj04c-diasmaior").checked = !!c.diasPermanenciaMaior;
+        tr.querySelector(".aj04c-fronteirico").checked = !!c.trabalhadorFronteirico;
+        tr.querySelector(".aj04c-tornouresidente").checked = !!c.tornouResidenteFuncaoPublica;
+        tr.querySelector(".aj04c-naotornouresidente").checked = !!c.naoTornouResidenteFuncaoPublica;
+      });
+      document.getElementById("aj04dAno").value = q4.exResidenteAno || "";
+      if (q4.irsJovemAntigo) {
+        document.getElementById("aj04eAnoConclusao").value = q4.irsJovemAntigo.anoConclusao || "";
+        document.getElementById("aj04eNivelQNQ").value = q4.irsJovemAntigo.nivelQNQ || "";
+        document.getElementById("aj04eNifEstabelecimento").value = q4.irsJovemAntigo.nifEstabelecimento || "";
+        document.getElementById("aj04eCodPais").value = q4.irsJovemAntigo.codPais || "";
+      }
+      if (q4.irsJovemNovo !== undefined) {
+        document.getElementById("aj04e1OptaIrsJovem").value = q4.irsJovemNovo ? "S" : "N";
+      }
+    }
+
+    if (j.quadro05) {
+      const q5 = j.quadro05;
+      (q5.linhas || []).forEach(l => {
+        adicionarLinhaAnexoJ05A();
+        const tr = document.querySelector("#tabelaAnexoJ05A tbody tr:last-child");
+        tr.querySelector(".aj05a-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj05a-pais").value = l.codPais || "";
+        tr.querySelector(".aj05a-rendimento").value = l.rendimentoBruto || "";
+        tr.querySelector(".aj05a-contribsocial").value = l.contribSocial || "";
+        tr.querySelector(".aj05a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+      });
+      document.getElementById("aj05bPagamentosConta").value = q5.pagamentosPorConta || "";
+      (q5.complementar || []).forEach(c => {
+        adicionarLinhaAnexoJ05C();
+        const tr = document.querySelector("#tabelaAnexoJ05C tbody tr:last-child");
+        tr.querySelector(".aj05c-linha").value = c.codLinhaQ5A || "";
+        tr.querySelector(".aj05c-empregoanterior").checked = !!c.origemPensaoEmpregoAnterior;
+        tr.querySelector(".aj05c-segurancasocial").checked = !!c.origemPensaoSegurancaSocial;
+        tr.querySelector(".aj05c-outra").checked = !!c.origemPensaoOutra;
+        tr.querySelector(".aj05c-contribuicoesiniciais").value = c.contribuicoesIniciais || "";
+      });
+      if (q5.optaEnglobamentoPensoesAlimentos !== undefined) {
+        document.getElementById("aj05dOptaEnglobamento").value = q5.optaEnglobamentoPensoesAlimentos ? "S" : "N";
+      }
+    }
+
+    if (j.quadro06) {
+      const q6 = j.quadro06;
+      (q6.linhas || []).forEach(l => {
+        adicionarLinhaAnexoJ06A();
+        const tr = document.querySelector("#tabelaAnexoJ06A tbody tr:last-child");
+        tr.querySelector(".aj06a-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj06a-pais").value = l.codPais || "";
+        if (l.estabelecimentoEstavelFixo) tr.querySelector(".aj06a-estabelecimento").value = l.estabelecimentoEstavelFixo;
+        tr.querySelector(".aj06a-rendimento").value = l.rendimento || "";
+        tr.querySelector(".aj06a-contribsocial").value = l.contribSocial || "";
+        tr.querySelector(".aj06a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+        tr.querySelector(".aj06a-nifretentora").value = l.nifEntRetentora || "";
+        tr.querySelector(".aj06a-retencaofonte").value = l.retencaoFonte || "";
+      });
+      (q6.complementar || []).forEach(c => {
+        adicionarLinhaAnexoJ06B();
+        const tr = document.querySelector("#tabelaAnexoJ06B tbody tr:last-child");
+        tr.querySelector(".aj06b-linha").value = c.codLinhaQ6A || "";
+        tr.querySelector(".aj06b-diasmenor").checked = !!c.diasPermanenciaMenor;
+        tr.querySelector(".aj06b-diasmaior").checked = !!c.diasPermanenciaMaior;
+      });
+    }
+
+    if (j.quadro07) {
+      const q7 = j.quadro07;
+      (q7.linhas || []).forEach(l => {
+        adicionarLinhaAnexoJ07A();
+        const tr = document.querySelector("#tabelaAnexoJ07A tbody tr:last-child");
+        tr.querySelector(".aj07a-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj07a-pais").value = l.codPais || "";
+        tr.querySelector(".aj07a-rendimento").value = l.rendimentoLiquido || "";
+        tr.querySelector(".aj07a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+      });
+      if (q7.optaEnglobamento !== undefined) {
+        document.getElementById("aj07bOptaEnglobamento").value = q7.optaEnglobamento ? "S" : "N";
+      }
+      document.getElementById("aj07cPagamentosConta").value = q7.pagamentosPorConta || "";
+    }
+    if (j.quadro08) {
+      const q8 = j.quadro08;
+      (q8.linhas || []).forEach(l => {
+        adicionarLinhaAnexoJ08A();
+        const tr = document.querySelector("#tabelaAnexoJ08A tbody tr:last-child");
+        tr.querySelector(".aj08a-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj08a-pais").value = l.codPais || "";
+        tr.querySelector(".aj08a-rendimento").value = l.rendimentoBruto || "";
+        tr.querySelector(".aj08a-impostopaisfonte").value = l.impostoPagoEstrangeiroPaisFonte || "";
+        tr.querySelector(".aj08a-paispagador").value = l.impostoPagoEstrangeiroCodPaisPagador || "";
+        tr.querySelector(".aj08a-impostoretido").value = l.impostoPagoEstrangeiroImpostoRetido || "";
+        tr.querySelector(".aj08a-nif").value = l.nifEntRetentora || "";
+        tr.querySelector(".aj08a-retencaofonte").value = l.retencaoFonte || "";
+      });
+      if (q8.optaEnglobamento !== undefined) {
+        document.getElementById("aj08bOptaEnglobamento").value = q8.optaEnglobamento ? "S" : "N";
+      }
+    }
+    if (j.quadro09) {
+      const q9 = j.quadro09;
+      (q9.q91a || []).forEach(l => {
+        adicionarLinhaAnexoJ091A();
+        const tr = document.querySelector("#tabelaAnexoJ091A tbody tr:last-child");
+        tr.querySelector(".aj091a-pais").value = l.codPais || "";
+        tr.querySelector(".aj091a-anorealizacao").value = l.anoRealizacao || "";
+        tr.querySelector(".aj091a-mesrealizacao").value = l.mesRealizacao || "";
+        tr.querySelector(".aj091a-valorrealizacao").value = l.valorRealizacao || "";
+        tr.querySelector(".aj091a-anoaquisicao").value = l.anoAquisicao || "";
+        tr.querySelector(".aj091a-mesaquisicao").value = l.mesAquisicao || "";
+        tr.querySelector(".aj091a-valoraquisicao").value = l.valorAquisicao || "";
+        tr.querySelector(".aj091a-despesas").value = l.despesasEncargos || "";
+        tr.querySelector(".aj091a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
+      });
+      (q9.q91b || []).forEach(l => {
+        adicionarLinhaAnexoJ091B();
+        const tr = document.querySelector("#tabelaAnexoJ091B tbody tr:last-child");
+        tr.querySelector(".aj091b-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj091b-pais").value = l.codPais || "";
+        tr.querySelector(".aj091b-rendimento").value = l.rendimentoBruto || "";
+        tr.querySelector(".aj091b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+      });
+      (q9.q92a || []).forEach(l => {
+        adicionarLinhaAnexoJ092A();
+        const tr = document.querySelector("#tabelaAnexoJ092A tbody tr:last-child");
+        tr.querySelector(".aj092a-pais").value = l.codPais || "";
+        tr.querySelector(".aj092a-codigo").value = l.codigo || "";
+        tr.querySelector(".aj092a-anorealizacao").value = l.anoRealizacao || "";
+        tr.querySelector(".aj092a-mesrealizacao").value = l.mesRealizacao || "";
+        tr.querySelector(".aj092a-diarealizacao").value = l.diaRealizacao || "";
+        tr.querySelector(".aj092a-valorrealizacao").value = l.valorRealizacao || "";
+        tr.querySelector(".aj092a-anoaquisicao").value = l.anoAquisicao || "";
+        tr.querySelector(".aj092a-mesaquisicao").value = l.mesAquisicao || "";
+        tr.querySelector(".aj092a-diaaquisicao").value = l.diaAquisicao || "";
+        tr.querySelector(".aj092a-valoraquisicao").value = l.valorAquisicao || "";
+        tr.querySelector(".aj092a-despesas").value = l.despesasEncargos || "";
+        tr.querySelector(".aj092a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
+        tr.querySelector(".aj092a-paiscontraparte").value = l.codPaisContraparte || "";
+        if (l.respeitaValoresMobiliarios !== undefined) {
+          tr.querySelector(".aj092a-respeitavm").value = l.respeitaValoresMobiliarios ? "S" : "N";
+        }
+      });
+      (q9.q92a1 || []).forEach(l => {
+        adicionarLinhaAnexoJ092A1();
+        const tr = document.querySelector("#tabelaAnexoJ092A1 tbody tr:last-child");
+        tr.querySelector(".aj092a1-campo").value = l.campoQ92A || "";
+        tr.querySelector(".aj092a1-nif").value = l.nifSociedade || "";
+      });
+      (q9.q92b || []).forEach(l => {
+        adicionarLinhaAnexoJ092B();
+        const tr = document.querySelector("#tabelaAnexoJ092B tbody tr:last-child");
+        tr.querySelector(".aj092b-codigo").value = l.codRendimento || "";
+        tr.querySelector(".aj092b-pais").value = l.codPais || "";
+        tr.querySelector(".aj092b-rendimento").value = l.rendimentoLiquido || "";
+        tr.querySelector(".aj092b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+        tr.querySelector(".aj092b-paiscontraparte").value = l.codPaisContraparte || "";
+      });
+      if (q9.optaEnglobamento92 !== undefined) {
+        document.getElementById("aj092cOptaEnglobamento").value = q9.optaEnglobamento92 ? "S" : "N";
+      }
+      document.getElementById("aj093PagamentosConta").value = q9.pagamentosPorConta93 || "";
+      (q9.q94a || []).forEach(l => {
+        adicionarLinhaAnexoJ094A();
+        const tr = document.querySelector("#tabelaAnexoJ094A tbody tr:last-child");
+        tr.querySelector(".aj094a-pais").value = l.codPaisFonte || "";
+        tr.querySelector(".aj094a-anorealizacao").value = l.anoRealizacao || "";
+        tr.querySelector(".aj094a-mesrealizacao").value = l.mesRealizacao || "";
+        tr.querySelector(".aj094a-diarealizacao").value = l.diaRealizacao || "";
+        tr.querySelector(".aj094a-valorrealizacao").value = l.valorRealizacao || "";
+        tr.querySelector(".aj094a-anoaquisicao").value = l.anoAquisicao || "";
+        tr.querySelector(".aj094a-mesaquisicao").value = l.mesAquisicao || "";
+        tr.querySelector(".aj094a-diaaquisicao").value = l.diaAquisicao || "";
+        tr.querySelector(".aj094a-valoraquisicao").value = l.valorAquisicao || "";
+        tr.querySelector(".aj094a-despesas").value = l.despesasEncargos || "";
+        tr.querySelector(".aj094a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
+        tr.querySelector(".aj094a-paiscontraparte").value = l.codPaisContraparte || "";
+      });
+      if (q9.optaEnglobamento94 !== undefined) {
+        document.getElementById("aj094bOptaEnglobamento").value = q9.optaEnglobamento94 ? "S" : "N";
+      }
+    }
+    if (j.quadro10) {
+      const q10 = j.quadro10;
+      (q10.q10a || []).forEach(l => {
+        adicionarLinhaAnexoJ10A();
+        const tr = document.querySelector("#tabelaAnexoJ10A tbody tr:last-child");
+        tr.querySelector(".aj10a-quadro").value = l.quadro || "";
+        tr.querySelector(".aj10a-nlinha").value = l.nlinha || "";
+        tr.querySelector(".aj10a-anorendimentos").value = l.anoRendimentos || "";
+        tr.querySelector(".aj10a-rendimento").value = l.rendimento || "";
+        tr.querySelector(".aj10a-nanos").value = l.nanos || "";
+      });
+      (q10.q10b || []).forEach(l => {
+        adicionarLinhaAnexoJ10B();
+        const tr = document.querySelector("#tabelaAnexoJ10B tbody tr:last-child");
+        tr.querySelector(".aj10b-quadro").value = l.quadro || "";
+        tr.querySelector(".aj10b-nlinha").value = l.nlinha || "";
+        tr.querySelector(".aj10b-anorendimentos").value = l.anoRendimentos || "";
+        tr.querySelector(".aj10b-rendimento").value = l.rendimento || "";
+        tr.querySelector(".aj10b-contribsocial").value = l.contribSocial || "";
+        tr.querySelector(".aj10b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
+        tr.querySelector(".aj10b-retencaofonte").value = l.retencaoFonte || "";
+      });
+    }
+    if (j.quadro11) {
+      const q11 = j.quadro11;
+      (q11.contasIbanBic || []).forEach(l => {
+        adicionarLinhaAnexoJ11T01();
+        const tr = document.querySelector("#tabelaAnexoJ11T01 tbody tr:last-child");
+        tr.querySelector(".aj11t01-iban").value = l.iban || "";
+        tr.querySelector(".aj11t01-bic").value = l.bic || "";
+      });
+      (q11.outrasContas || []).forEach(l => {
+        adicionarLinhaAnexoJ11T02();
+        const tr = document.querySelector("#tabelaAnexoJ11T02 tbody tr:last-child");
+        tr.querySelector(".aj11t02-outronum").value = l.outrosNumIdentificacao || "";
+      });
+    }
+  }
+
+  function preencherAnexoL(al) {
+    if (!al) return;
+    document.getElementById("alRegime").value = al.regime || "";
+    document.getElementById("alTitular").value = al.titularNif || "";
+    if (al.obteveEstatutoRNHAte2019 !== undefined) {
+      document.getElementById("alObteveRNHAte2019").value = al.obteveEstatutoRNHAte2019 ? "S" : "N";
+    }
+    if (al.quadro04) {
+      const q4 = al.quadro04;
+      (q4.linhasA || []).forEach(l => {
+        adicionarLinhaAnexoL04A();
+        const tr = document.querySelector("#tabelaAnexoL04A tbody tr:last-child");
+        tr.querySelector(".al04a-nifentidade").value = l.nifEntidade || "";
+        tr.querySelector(".al04a-codrendimento").value = l.codRendimento || "";
+        tr.querySelector(".al04a-codatividadep2010").value = l.codAtividadeP2010 || "";
+        tr.querySelector(".al04a-codatividadep2019").value = l.codAtividadeP2019 || "";
+        tr.querySelector(".al04a-codatividadep2024").value = l.codAtividadeP2024 || "";
+        tr.querySelector(".al04a-codentidade").value = l.codEntidade || "";
+        tr.querySelector(".al04a-rendimento").value = l.rendimento || "";
+      });
+      (q4.linhasB || []).forEach(l => {
+        adicionarLinhaAnexoL04B();
+        const tr = document.querySelector("#tabelaAnexoL04B tbody tr:last-child");
+        tr.querySelector(".al04b-nifentidade").value = l.nifEntidade || "";
+        tr.querySelector(".al04b-campoq4anexob").value = l.campoQ4AnexoB || "";
+        tr.querySelector(".al04b-codatividadep2010").value = l.codAtividadeP2010 || "";
+        tr.querySelector(".al04b-codatividadep2019").value = l.codAtividadeP2019 || "";
+        tr.querySelector(".al04b-codatividadep2024").value = l.codAtividadeP2024 || "";
+        tr.querySelector(".al04b-codentidade").value = l.codEntidade || "";
+        tr.querySelector(".al04b-rendimento").value = l.rendimento || "";
+      });
+      (q4.linhasC || []).forEach(l => {
+        adicionarLinhaAnexoL04C();
+        const tr = document.querySelector("#tabelaAnexoL04C tbody tr:last-child");
+        tr.querySelector(".al04c-nifentidade").value = l.nifEntidade || "";
+        tr.querySelector(".al04c-codatividadep2010").value = l.codAtividadeP2010 || "";
+        tr.querySelector(".al04c-codatividadep2019").value = l.codAtividadeP2019 || "";
+        tr.querySelector(".al04c-codatividadep2024").value = l.codAtividadeP2024 || "";
+        tr.querySelector(".al04c-codentidade").value = l.codEntidade || "";
+        tr.querySelector(".al04c-lucro").value = l.lucro || "";
+        tr.querySelector(".al04c-prejuizo").value = l.prejuizo || "";
+      });
+      (q4.linhasD || []).forEach(l => {
+        adicionarLinhaAnexoL04D();
+        const tr = document.querySelector("#tabelaAnexoL04D tbody tr:last-child");
+        tr.querySelector(".al04d-nifentidade").value = l.nifEntidade || "";
+        tr.querySelector(".al04d-campoq4anexod").value = l.campoQ4AnexoD || "";
+        tr.querySelector(".al04d-codatividadep2010").value = l.codAtividadeP2010 || "";
+        tr.querySelector(".al04d-codatividadep2019").value = l.codAtividadeP2019 || "";
+        tr.querySelector(".al04d-codatividadep2024").value = l.codAtividadeP2024 || "";
+        tr.querySelector(".al04d-codentidade").value = l.codEntidade || "";
+        tr.querySelector(".al04d-rendimento").value = l.rendimento || "";
+      });
+    }
+    if (al.quadro05) {
+      const q5 = al.quadro05;
+      (q5.linhasA || []).forEach(l => {
+        adicionarLinhaAnexoL05A();
+        const tr = document.querySelector("#tabelaAnexoL05A tbody tr:last-child");
+        tr.querySelector(".al05a-quadro").value = l.quadro || "";
+        tr.querySelector(".al05a-nlinha").value = l.nlinha || "";
+        tr.querySelector(".al05a-codatividadep2010").value = l.codAtividadeP2010 || "";
+        tr.querySelector(".al05a-codatividadep2019").value = l.codAtividadeP2019 || "";
+        tr.querySelector(".al05a-catAouB").value = l.catAouB || "";
+        tr.querySelector(".al05a-pais").value = l.codPais || "";
+        tr.querySelector(".al05a-rendimento").value = l.rendimento || "";
+        tr.querySelector(".al05a-comimposto").value = l.comImpostoPagoEstrangeiro || "";
+        tr.querySelector(".al05a-semimposto").checked = !!l.semImpostoPagoEstrangeiro;
+      });
+      (q5.linhasB || []).forEach(l => {
+        adicionarLinhaAnexoL05B();
+        const tr = document.querySelector("#tabelaAnexoL05B tbody tr:last-child");
+        tr.querySelector(".al05b-quadro").value = l.quadro || "";
+        tr.querySelector(".al05b-nlinha").value = l.nlinha || "";
+        tr.querySelector(".al05b-codrendimento").value = l.codRendimento || "";
+        tr.querySelector(".al05b-catAouH").value = l.catAouH || "";
+        tr.querySelector(".al05b-pais").value = l.codPais || "";
+        tr.querySelector(".al05b-rendimento").value = l.rendimento || "";
+        tr.querySelector(".al05b-comimposto").value = l.comImpostoPagoEstrangeiro || "";
+        tr.querySelector(".al05b-semimposto").checked = !!l.semImpostoPagoEstrangeiro;
+      });
+    }
+    if (al.quadro06) {
+      const q6 = al.quadro06;
+      document.getElementById("al06aCatA").value = q6.opcaoCatA || "";
+      document.getElementById("al06aCatB").value = q6.opcaoCatB || "";
+      if (q6.tornouResidenteAte202003 !== undefined) {
+        document.getElementById("al06bTornouResidente").value = q6.tornouResidenteAte202003 ? "S" : "N";
+      }
+      if (q6.optaNovoRegime !== undefined) {
+        document.getElementById("al06bOptaNovoRegime").value = q6.optaNovoRegime ? "S" : "N";
+      }
+      document.getElementById("al06bOpcaoQ5B").value = q6.opcaoRendimentosQ5B || "";
+      document.getElementById("al06cMetodoQ6C1").value = q6.metodoQ6C1 || "";
+      document.getElementById("al06cMetodoQ6C2").value = q6.metodoQ6C2 || "";
+    }
+    if (al.quadro07) {
+      const q7 = al.quadro07;
+      document.getElementById("al07CatA").value = q7.opcaoCatA || "";
+      document.getElementById("al07CatB").value = q7.opcaoCatB || "";
+    }
+  }
+
+  // Grava no modelo em memória os dados do titular atualmente visível no formulário, antes
+  // de trocar de titular, calcular ou exportar (`lerAnexoJ`/`lerAnexoL` já devolvem
+  // `undefined` quando o formulário está vazio).
+  function flushAnexoJAtivo() { anexoJPorTitular[anexoJTitularAtivo] = lerAnexoJ(); }
+  function flushAnexoLAtivo() { anexoLPorTitular[anexoLTitularAtivo] = lerAnexoL(); }
+
+  function atualizarBotoesTitular(prefixo, ativo) {
+    document.querySelectorAll(`.titular-tab-${prefixo}`).forEach(btn => {
+      btn.classList.toggle("ativo", btn.dataset.titular === ativo);
+    });
+  }
+
+  window.trocarTitularAnexoJ = function (novoTitular) {
+    if (novoTitular === anexoJTitularAtivo) return;
+    flushAnexoJAtivo();
+    anexoJTitularAtivo = novoTitular;
+    limparAnexoJ();
+    preencherAnexoJ(anexoJPorTitular[anexoJTitularAtivo]);
+    atualizarBotoesTitular("aj", anexoJTitularAtivo);
+  };
+
+  window.trocarTitularAnexoL = function (novoTitular) {
+    if (novoTitular === anexoLTitularAtivo) return;
+    flushAnexoLAtivo();
+    anexoLTitularAtivo = novoTitular;
+    limparAnexoL();
+    preencherAnexoL(anexoLPorTitular[anexoLTitularAtivo]);
+    atualizarBotoesTitular("al", anexoLTitularAtivo);
+  };
 
   function lerDespesasEFatura() {
     return {
@@ -12895,25 +13531,24 @@ if (typeof module !== "undefined" && module.exports) {
     const anexoE = lerAnexoE();
     const anexoG = lerAnexoG();
     const anexoH = lerAnexoH();
-    const anexoJ = lerAnexoJ();
-    const anexoL = lerAnexoL();
+    flushAnexoJAtivo();
+    flushAnexoLAtivo();
     const despesasEFatura = lerDespesasEFatura();
-    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJ, anexoL, despesasEFatura, parametros });
+    const resultado = IRSCalc.calcularEstimativa({ agregado, anexoA, anexoB, anexoE, anexoG, anexoH, anexoJPorTitular, anexoLPorTitular, despesasEFatura, parametros });
     window._ultimoResultado = resultado;
     window._ultimoAgregado = agregado;
     const g09 = anexoG && anexoG.quadro09;
     const g18 = anexoG && anexoG.quadro18;
-    const j04 = anexoJ && anexoJ.quadro04;
-    const j05 = anexoJ && anexoJ.quadro05;
-    const j06 = anexoJ && anexoJ.quadro06;
-    const j07 = anexoJ && anexoJ.quadro07;
-    const j08 = anexoJ && anexoJ.quadro08;
-    const j09 = anexoJ && anexoJ.quadro09;
-    const j11 = anexoJ && anexoJ.quadro11;
     // Linhas em bruto (com a nota de origem opcional) de todas as tabelas de rendimento
     // com esse campo, e alguns dados administrativos do agregado — só para a carta para
     // cliente (discriminação por origem, contas no estrangeiro, etc.); nada disto entra
-    // no cálculo do IRS.
+    // no cálculo do IRS. As do Anexo J juntam as linhas dos dois titulares (quando há mais
+    // do que um Anexo J) — a carta não discrimina notas de origem por titular.
+    const juntarAnexoJ = campo => ["A", "B"].reduce((acc, t) => {
+      const j = anexoJPorTitular[t];
+      const q = j && campo.quadro(j);
+      return acc.concat((q && q[campo.lista]) || []);
+    }, []);
     window._ultimoNotas = {
       anexoA: anexoA.linhas,
       anexoB: anexoB.rendimentosBrutos,
@@ -12924,17 +13559,17 @@ if (typeof module !== "undefined" && module.exports) {
       anexoG09: (g09 && g09.linhas) || [],
       anexoG18A: (g18 && g18.grupoA) || [],
       anexoG18B: (g18 && g18.grupoB) || [],
-      anexoJ04A: (j04 && j04.linhas) || [],
-      anexoJ05A: (j05 && j05.linhas) || [],
-      anexoJ06A: (j06 && j06.linhas) || [],
-      anexoJ07A: (j07 && j07.linhas) || [],
-      anexoJ08A: (j08 && j08.linhas) || [],
-      anexoJ091A: (j09 && j09.q91a) || [],
-      anexoJ092A: (j09 && j09.q92a) || [],
-      anexoJ094A: (j09 && j09.q94a) || [],
+      anexoJ04A: juntarAnexoJ({ quadro: j => j.quadro04, lista: "linhas" }),
+      anexoJ05A: juntarAnexoJ({ quadro: j => j.quadro05, lista: "linhas" }),
+      anexoJ06A: juntarAnexoJ({ quadro: j => j.quadro06, lista: "linhas" }),
+      anexoJ07A: juntarAnexoJ({ quadro: j => j.quadro07, lista: "linhas" }),
+      anexoJ08A: juntarAnexoJ({ quadro: j => j.quadro08, lista: "linhas" }),
+      anexoJ091A: juntarAnexoJ({ quadro: j => j.quadro09, lista: "q91a" }),
+      anexoJ092A: juntarAnexoJ({ quadro: j => j.quadro09, lista: "q92a" }),
+      anexoJ094A: juntarAnexoJ({ quadro: j => j.quadro09, lista: "q94a" }),
       dependentes: agregado.dependentes || [],
-      contasEstrangeiroIbanBic: (j11 && j11.contasIbanBic) || [],
-      contasEstrangeiroOutras: (j11 && j11.outrasContas) || []
+      contasEstrangeiroIbanBic: juntarAnexoJ({ quadro: j => j.quadro11, lista: "contasIbanBic" }),
+      contasEstrangeiroOutras: juntarAnexoJ({ quadro: j => j.quadro11, lista: "outrasContas" })
     };
 
     const div = document.getElementById("resultado");
@@ -13011,6 +13646,8 @@ if (typeof module !== "undefined" && module.exports) {
 
   window.exportarXML = function () {
     const anexoBLido = lerAnexoB();
+    flushAnexoJAtivo();
+    flushAnexoLAtivo();
     const model = {
       agregado: lerAgregado(),
       anexoA: lerAnexoA(),
@@ -13021,10 +13658,10 @@ if (typeof module !== "undefined" && module.exports) {
       anexoGPassthrough: dadosPreservados.anexoGPassthrough,
       anexoH: lerAnexoH(),
       anexoHPassthrough: dadosPreservados.anexoHPassthrough,
-      anexoJ: lerAnexoJ(),
-      anexoJPassthrough: dadosPreservados.anexoJPassthrough,
-      anexoL: lerAnexoL(),
-      anexoLPassthrough: dadosPreservados.anexoLPassthrough,
+      anexoJPorTitular,
+      anexoJPassthroughPorTitular,
+      anexoLPorTitular,
+      anexoLPassthroughPorTitular,
       rostoPassthrough: dadosPreservados.rostoPassthrough,
       anexosPassthrough: dadosPreservados.anexosPassthrough
     };
@@ -13704,413 +14341,20 @@ if (typeof module !== "undefined" && module.exports) {
         });
       }
 
-      document.getElementById("aj03Titular").value = "";
-      document.getElementById("aj03Nac1").value = "";
-      document.getElementById("aj03Nac2").value = "";
-      document.getElementById("aj03Nac3").value = "";
-      document.querySelector("#tabelaAnexoJ04A tbody").innerHTML = "";
-      document.getElementById("aj04bPagamentosConta").value = "";
-      document.querySelector("#tabelaAnexoJ04C tbody").innerHTML = "";
-      document.getElementById("aj04dAno").value = "";
-      document.getElementById("aj04eAnoConclusao").value = "";
-      document.getElementById("aj04eNivelQNQ").value = "";
-      document.getElementById("aj04eNifEstabelecimento").value = "";
-      document.getElementById("aj04eCodPais").value = "";
-      document.getElementById("aj04e1OptaIrsJovem").value = "";
-      document.querySelector("#tabelaAnexoJ05A tbody").innerHTML = "";
-      document.getElementById("aj05bPagamentosConta").value = "";
-      document.querySelector("#tabelaAnexoJ05C tbody").innerHTML = "";
-      document.getElementById("aj05dOptaEnglobamento").value = "";
-      document.querySelector("#tabelaAnexoJ06A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ06B tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ07A tbody").innerHTML = "";
-      document.getElementById("aj07bOptaEnglobamento").value = "";
-      document.getElementById("aj07cPagamentosConta").value = "";
-      document.querySelector("#tabelaAnexoJ08A tbody").innerHTML = "";
-      document.getElementById("aj08bOptaEnglobamento").value = "";
-      document.querySelector("#tabelaAnexoJ091A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ091B tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ092A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ092A1 tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ092B tbody").innerHTML = "";
-      document.getElementById("aj092cOptaEnglobamento").value = "";
-      document.getElementById("aj093PagamentosConta").value = "";
-      document.querySelector("#tabelaAnexoJ094A tbody").innerHTML = "";
-      document.getElementById("aj094bOptaEnglobamento").value = "";
-      document.querySelector("#tabelaAnexoJ10A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ10B tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ11T01 tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoJ11T02 tbody").innerHTML = "";
-      document.getElementById("alRegime").value = "";
-      document.getElementById("alTitular").value = "";
-      document.getElementById("alObteveRNHAte2019").value = "";
-      document.querySelector("#tabelaAnexoL04A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoL04B tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoL04C tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoL04D tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoL05A tbody").innerHTML = "";
-      document.querySelector("#tabelaAnexoL05B tbody").innerHTML = "";
-      document.getElementById("al06aCatA").value = "";
-      document.getElementById("al06aCatB").value = "";
-      document.getElementById("al06bTornouResidente").value = "";
-      document.getElementById("al06bOptaNovoRegime").value = "";
-      document.getElementById("al06bOpcaoQ5B").value = "";
-      document.getElementById("al06cMetodoQ6C1").value = "";
-      document.getElementById("al06cMetodoQ6C2").value = "";
-      document.getElementById("al07CatA").value = "";
-      document.getElementById("al07CatB").value = "";
+      limparAnexoJ();
+      limparAnexoL();
 
-      if (dados.anexoJ) {
-        const j = dados.anexoJ;
-        document.getElementById("aj03Titular").value = j.titularNif || "";
-        const nac = j.nacionalidades || [];
-        document.getElementById("aj03Nac1").value = nac[0] || "";
-        document.getElementById("aj03Nac2").value = nac[1] || "";
-        document.getElementById("aj03Nac3").value = nac[2] || "";
+      anexoJPorTitular = { A: dados.anexoJPorTitular ? dados.anexoJPorTitular.A : dados.anexoJ, B: dados.anexoJPorTitular ? dados.anexoJPorTitular.B : undefined };
+      anexoLPorTitular = { A: dados.anexoLPorTitular ? dados.anexoLPorTitular.A : dados.anexoL, B: dados.anexoLPorTitular ? dados.anexoLPorTitular.B : undefined };
+      anexoJPassthroughPorTitular = dados.anexoJPassthroughPorTitular || { A: dados.anexoJPassthrough || {}, B: {} };
+      anexoLPassthroughPorTitular = dados.anexoLPassthroughPorTitular || { A: dados.anexoLPassthrough || {}, B: {} };
+      anexoJTitularAtivo = "A";
+      anexoLTitularAtivo = "A";
+      preencherAnexoJ(anexoJPorTitular.A);
+      preencherAnexoL(anexoLPorTitular.A);
+      atualizarBotoesTitular("aj", "A");
+      atualizarBotoesTitular("al", "A");
 
-        if (j.quadro04) {
-          const q4 = j.quadro04;
-          (q4.linhas || []).forEach(l => {
-            adicionarLinhaAnexoJ04A();
-            const tr = document.querySelector("#tabelaAnexoJ04A tbody tr:last-child");
-            tr.querySelector(".aj04a-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj04a-pais").value = l.codPais || "";
-            tr.querySelector(".aj04a-rendimento").value = l.rendimentoBruto || "";
-            tr.querySelector(".aj04a-contribsocial").value = l.contribSocial || "";
-            tr.querySelector(".aj04a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-            tr.querySelector(".aj04a-nif").value = l.nif || "";
-            tr.querySelector(".aj04a-retencaofonte").value = l.retencaoFonte || "";
-            tr.querySelector(".aj04a-retencaosobretaxa").value = l.retencaoSobretaxa || "";
-          });
-          document.getElementById("aj04bPagamentosConta").value = q4.pagamentosPorConta || "";
-          (q4.complementar || []).forEach(c => {
-            adicionarLinhaAnexoJ04C();
-            const tr = document.querySelector("#tabelaAnexoJ04C tbody tr:last-child");
-            tr.querySelector(".aj04c-linha").value = c.codLinhaQ4A || "";
-            tr.querySelector(".aj04c-pais").value = c.codPais || "";
-            tr.querySelector(".aj04c-diasmenor").checked = !!c.diasPermanenciaMenor;
-            tr.querySelector(".aj04c-diasmaior").checked = !!c.diasPermanenciaMaior;
-            tr.querySelector(".aj04c-fronteirico").checked = !!c.trabalhadorFronteirico;
-            tr.querySelector(".aj04c-tornouresidente").checked = !!c.tornouResidenteFuncaoPublica;
-            tr.querySelector(".aj04c-naotornouresidente").checked = !!c.naoTornouResidenteFuncaoPublica;
-          });
-          document.getElementById("aj04dAno").value = q4.exResidenteAno || "";
-          if (q4.irsJovemAntigo) {
-            document.getElementById("aj04eAnoConclusao").value = q4.irsJovemAntigo.anoConclusao || "";
-            document.getElementById("aj04eNivelQNQ").value = q4.irsJovemAntigo.nivelQNQ || "";
-            document.getElementById("aj04eNifEstabelecimento").value = q4.irsJovemAntigo.nifEstabelecimento || "";
-            document.getElementById("aj04eCodPais").value = q4.irsJovemAntigo.codPais || "";
-          }
-          if (q4.irsJovemNovo !== undefined) {
-            document.getElementById("aj04e1OptaIrsJovem").value = q4.irsJovemNovo ? "S" : "N";
-          }
-        }
-
-        if (j.quadro05) {
-          const q5 = j.quadro05;
-          (q5.linhas || []).forEach(l => {
-            adicionarLinhaAnexoJ05A();
-            const tr = document.querySelector("#tabelaAnexoJ05A tbody tr:last-child");
-            tr.querySelector(".aj05a-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj05a-pais").value = l.codPais || "";
-            tr.querySelector(".aj05a-rendimento").value = l.rendimentoBruto || "";
-            tr.querySelector(".aj05a-contribsocial").value = l.contribSocial || "";
-            tr.querySelector(".aj05a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-          });
-          document.getElementById("aj05bPagamentosConta").value = q5.pagamentosPorConta || "";
-          (q5.complementar || []).forEach(c => {
-            adicionarLinhaAnexoJ05C();
-            const tr = document.querySelector("#tabelaAnexoJ05C tbody tr:last-child");
-            tr.querySelector(".aj05c-linha").value = c.codLinhaQ5A || "";
-            tr.querySelector(".aj05c-empregoanterior").checked = !!c.origemPensaoEmpregoAnterior;
-            tr.querySelector(".aj05c-segurancasocial").checked = !!c.origemPensaoSegurancaSocial;
-            tr.querySelector(".aj05c-outra").checked = !!c.origemPensaoOutra;
-            tr.querySelector(".aj05c-contribuicoesiniciais").value = c.contribuicoesIniciais || "";
-          });
-          if (q5.optaEnglobamentoPensoesAlimentos !== undefined) {
-            document.getElementById("aj05dOptaEnglobamento").value = q5.optaEnglobamentoPensoesAlimentos ? "S" : "N";
-          }
-        }
-
-        if (j.quadro06) {
-          const q6 = j.quadro06;
-          (q6.linhas || []).forEach(l => {
-            adicionarLinhaAnexoJ06A();
-            const tr = document.querySelector("#tabelaAnexoJ06A tbody tr:last-child");
-            tr.querySelector(".aj06a-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj06a-pais").value = l.codPais || "";
-            if (l.estabelecimentoEstavelFixo) tr.querySelector(".aj06a-estabelecimento").value = l.estabelecimentoEstavelFixo;
-            tr.querySelector(".aj06a-rendimento").value = l.rendimento || "";
-            tr.querySelector(".aj06a-contribsocial").value = l.contribSocial || "";
-            tr.querySelector(".aj06a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-            tr.querySelector(".aj06a-nifretentora").value = l.nifEntRetentora || "";
-            tr.querySelector(".aj06a-retencaofonte").value = l.retencaoFonte || "";
-          });
-          (q6.complementar || []).forEach(c => {
-            adicionarLinhaAnexoJ06B();
-            const tr = document.querySelector("#tabelaAnexoJ06B tbody tr:last-child");
-            tr.querySelector(".aj06b-linha").value = c.codLinhaQ6A || "";
-            tr.querySelector(".aj06b-diasmenor").checked = !!c.diasPermanenciaMenor;
-            tr.querySelector(".aj06b-diasmaior").checked = !!c.diasPermanenciaMaior;
-          });
-        }
-
-        if (j.quadro07) {
-          const q7 = j.quadro07;
-          (q7.linhas || []).forEach(l => {
-            adicionarLinhaAnexoJ07A();
-            const tr = document.querySelector("#tabelaAnexoJ07A tbody tr:last-child");
-            tr.querySelector(".aj07a-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj07a-pais").value = l.codPais || "";
-            tr.querySelector(".aj07a-rendimento").value = l.rendimentoLiquido || "";
-            tr.querySelector(".aj07a-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-          });
-          if (q7.optaEnglobamento !== undefined) {
-            document.getElementById("aj07bOptaEnglobamento").value = q7.optaEnglobamento ? "S" : "N";
-          }
-          document.getElementById("aj07cPagamentosConta").value = q7.pagamentosPorConta || "";
-        }
-        if (j.quadro08) {
-          const q8 = j.quadro08;
-          (q8.linhas || []).forEach(l => {
-            adicionarLinhaAnexoJ08A();
-            const tr = document.querySelector("#tabelaAnexoJ08A tbody tr:last-child");
-            tr.querySelector(".aj08a-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj08a-pais").value = l.codPais || "";
-            tr.querySelector(".aj08a-rendimento").value = l.rendimentoBruto || "";
-            tr.querySelector(".aj08a-impostopaisfonte").value = l.impostoPagoEstrangeiroPaisFonte || "";
-            tr.querySelector(".aj08a-paispagador").value = l.impostoPagoEstrangeiroCodPaisPagador || "";
-            tr.querySelector(".aj08a-impostoretido").value = l.impostoPagoEstrangeiroImpostoRetido || "";
-            tr.querySelector(".aj08a-nif").value = l.nifEntRetentora || "";
-            tr.querySelector(".aj08a-retencaofonte").value = l.retencaoFonte || "";
-          });
-          if (q8.optaEnglobamento !== undefined) {
-            document.getElementById("aj08bOptaEnglobamento").value = q8.optaEnglobamento ? "S" : "N";
-          }
-        }
-        if (j.quadro09) {
-          const q9 = j.quadro09;
-          (q9.q91a || []).forEach(l => {
-            adicionarLinhaAnexoJ091A();
-            const tr = document.querySelector("#tabelaAnexoJ091A tbody tr:last-child");
-            tr.querySelector(".aj091a-pais").value = l.codPais || "";
-            tr.querySelector(".aj091a-anorealizacao").value = l.anoRealizacao || "";
-            tr.querySelector(".aj091a-mesrealizacao").value = l.mesRealizacao || "";
-            tr.querySelector(".aj091a-valorrealizacao").value = l.valorRealizacao || "";
-            tr.querySelector(".aj091a-anoaquisicao").value = l.anoAquisicao || "";
-            tr.querySelector(".aj091a-mesaquisicao").value = l.mesAquisicao || "";
-            tr.querySelector(".aj091a-valoraquisicao").value = l.valorAquisicao || "";
-            tr.querySelector(".aj091a-despesas").value = l.despesasEncargos || "";
-            tr.querySelector(".aj091a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
-          });
-          (q9.q91b || []).forEach(l => {
-            adicionarLinhaAnexoJ091B();
-            const tr = document.querySelector("#tabelaAnexoJ091B tbody tr:last-child");
-            tr.querySelector(".aj091b-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj091b-pais").value = l.codPais || "";
-            tr.querySelector(".aj091b-rendimento").value = l.rendimentoBruto || "";
-            tr.querySelector(".aj091b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-          });
-          (q9.q92a || []).forEach(l => {
-            adicionarLinhaAnexoJ092A();
-            const tr = document.querySelector("#tabelaAnexoJ092A tbody tr:last-child");
-            tr.querySelector(".aj092a-pais").value = l.codPais || "";
-            tr.querySelector(".aj092a-codigo").value = l.codigo || "";
-            tr.querySelector(".aj092a-anorealizacao").value = l.anoRealizacao || "";
-            tr.querySelector(".aj092a-mesrealizacao").value = l.mesRealizacao || "";
-            tr.querySelector(".aj092a-diarealizacao").value = l.diaRealizacao || "";
-            tr.querySelector(".aj092a-valorrealizacao").value = l.valorRealizacao || "";
-            tr.querySelector(".aj092a-anoaquisicao").value = l.anoAquisicao || "";
-            tr.querySelector(".aj092a-mesaquisicao").value = l.mesAquisicao || "";
-            tr.querySelector(".aj092a-diaaquisicao").value = l.diaAquisicao || "";
-            tr.querySelector(".aj092a-valoraquisicao").value = l.valorAquisicao || "";
-            tr.querySelector(".aj092a-despesas").value = l.despesasEncargos || "";
-            tr.querySelector(".aj092a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
-            tr.querySelector(".aj092a-paiscontraparte").value = l.codPaisContraparte || "";
-            if (l.respeitaValoresMobiliarios !== undefined) {
-              tr.querySelector(".aj092a-respeitavm").value = l.respeitaValoresMobiliarios ? "S" : "N";
-            }
-          });
-          (q9.q92a1 || []).forEach(l => {
-            adicionarLinhaAnexoJ092A1();
-            const tr = document.querySelector("#tabelaAnexoJ092A1 tbody tr:last-child");
-            tr.querySelector(".aj092a1-campo").value = l.campoQ92A || "";
-            tr.querySelector(".aj092a1-nif").value = l.nifSociedade || "";
-          });
-          (q9.q92b || []).forEach(l => {
-            adicionarLinhaAnexoJ092B();
-            const tr = document.querySelector("#tabelaAnexoJ092B tbody tr:last-child");
-            tr.querySelector(".aj092b-codigo").value = l.codRendimento || "";
-            tr.querySelector(".aj092b-pais").value = l.codPais || "";
-            tr.querySelector(".aj092b-rendimento").value = l.rendimentoLiquido || "";
-            tr.querySelector(".aj092b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-            tr.querySelector(".aj092b-paiscontraparte").value = l.codPaisContraparte || "";
-          });
-          if (q9.optaEnglobamento92 !== undefined) {
-            document.getElementById("aj092cOptaEnglobamento").value = q9.optaEnglobamento92 ? "S" : "N";
-          }
-          document.getElementById("aj093PagamentosConta").value = q9.pagamentosPorConta93 || "";
-          (q9.q94a || []).forEach(l => {
-            adicionarLinhaAnexoJ094A();
-            const tr = document.querySelector("#tabelaAnexoJ094A tbody tr:last-child");
-            tr.querySelector(".aj094a-pais").value = l.codPaisFonte || "";
-            tr.querySelector(".aj094a-anorealizacao").value = l.anoRealizacao || "";
-            tr.querySelector(".aj094a-mesrealizacao").value = l.mesRealizacao || "";
-            tr.querySelector(".aj094a-diarealizacao").value = l.diaRealizacao || "";
-            tr.querySelector(".aj094a-valorrealizacao").value = l.valorRealizacao || "";
-            tr.querySelector(".aj094a-anoaquisicao").value = l.anoAquisicao || "";
-            tr.querySelector(".aj094a-mesaquisicao").value = l.mesAquisicao || "";
-            tr.querySelector(".aj094a-diaaquisicao").value = l.diaAquisicao || "";
-            tr.querySelector(".aj094a-valoraquisicao").value = l.valorAquisicao || "";
-            tr.querySelector(".aj094a-despesas").value = l.despesasEncargos || "";
-            tr.querySelector(".aj094a-impostoestrangeiro").value = l.impostoPagoNoEstrangeiro || "";
-            tr.querySelector(".aj094a-paiscontraparte").value = l.codPaisContraparte || "";
-          });
-          if (q9.optaEnglobamento94 !== undefined) {
-            document.getElementById("aj094bOptaEnglobamento").value = q9.optaEnglobamento94 ? "S" : "N";
-          }
-        }
-        if (j.quadro10) {
-          const q10 = j.quadro10;
-          (q10.q10a || []).forEach(l => {
-            adicionarLinhaAnexoJ10A();
-            const tr = document.querySelector("#tabelaAnexoJ10A tbody tr:last-child");
-            tr.querySelector(".aj10a-quadro").value = l.quadro || "";
-            tr.querySelector(".aj10a-nlinha").value = l.nlinha || "";
-            tr.querySelector(".aj10a-anorendimentos").value = l.anoRendimentos || "";
-            tr.querySelector(".aj10a-rendimento").value = l.rendimento || "";
-            tr.querySelector(".aj10a-nanos").value = l.nanos || "";
-          });
-          (q10.q10b || []).forEach(l => {
-            adicionarLinhaAnexoJ10B();
-            const tr = document.querySelector("#tabelaAnexoJ10B tbody tr:last-child");
-            tr.querySelector(".aj10b-quadro").value = l.quadro || "";
-            tr.querySelector(".aj10b-nlinha").value = l.nlinha || "";
-            tr.querySelector(".aj10b-anorendimentos").value = l.anoRendimentos || "";
-            tr.querySelector(".aj10b-rendimento").value = l.rendimento || "";
-            tr.querySelector(".aj10b-contribsocial").value = l.contribSocial || "";
-            tr.querySelector(".aj10b-impostoestrangeiro").value = l.impostoPagoEstrangeiro || "";
-            tr.querySelector(".aj10b-retencaofonte").value = l.retencaoFonte || "";
-          });
-        }
-        if (j.quadro11) {
-          const q11 = j.quadro11;
-          (q11.contasIbanBic || []).forEach(l => {
-            adicionarLinhaAnexoJ11T01();
-            const tr = document.querySelector("#tabelaAnexoJ11T01 tbody tr:last-child");
-            tr.querySelector(".aj11t01-iban").value = l.iban || "";
-            tr.querySelector(".aj11t01-bic").value = l.bic || "";
-          });
-          (q11.outrasContas || []).forEach(l => {
-            adicionarLinhaAnexoJ11T02();
-            const tr = document.querySelector("#tabelaAnexoJ11T02 tbody tr:last-child");
-            tr.querySelector(".aj11t02-outronum").value = l.outrosNumIdentificacao || "";
-          });
-        }
-      }
-
-      if (dados.anexoL) {
-        const al = dados.anexoL;
-        document.getElementById("alRegime").value = al.regime || "";
-        document.getElementById("alTitular").value = al.titularNif || "";
-        if (al.obteveEstatutoRNHAte2019 !== undefined) {
-          document.getElementById("alObteveRNHAte2019").value = al.obteveEstatutoRNHAte2019 ? "S" : "N";
-        }
-        if (al.quadro04) {
-          const q4 = al.quadro04;
-          (q4.linhasA || []).forEach(l => {
-            adicionarLinhaAnexoL04A();
-            const tr = document.querySelector("#tabelaAnexoL04A tbody tr:last-child");
-            tr.querySelector(".al04a-nifentidade").value = l.nifEntidade || "";
-            tr.querySelector(".al04a-codrendimento").value = l.codRendimento || "";
-            tr.querySelector(".al04a-codatividadep2010").value = l.codAtividadeP2010 || "";
-            tr.querySelector(".al04a-codatividadep2019").value = l.codAtividadeP2019 || "";
-            tr.querySelector(".al04a-codatividadep2024").value = l.codAtividadeP2024 || "";
-            tr.querySelector(".al04a-codentidade").value = l.codEntidade || "";
-            tr.querySelector(".al04a-rendimento").value = l.rendimento || "";
-          });
-          (q4.linhasB || []).forEach(l => {
-            adicionarLinhaAnexoL04B();
-            const tr = document.querySelector("#tabelaAnexoL04B tbody tr:last-child");
-            tr.querySelector(".al04b-nifentidade").value = l.nifEntidade || "";
-            tr.querySelector(".al04b-campoq4anexob").value = l.campoQ4AnexoB || "";
-            tr.querySelector(".al04b-codatividadep2010").value = l.codAtividadeP2010 || "";
-            tr.querySelector(".al04b-codatividadep2019").value = l.codAtividadeP2019 || "";
-            tr.querySelector(".al04b-codatividadep2024").value = l.codAtividadeP2024 || "";
-            tr.querySelector(".al04b-codentidade").value = l.codEntidade || "";
-            tr.querySelector(".al04b-rendimento").value = l.rendimento || "";
-          });
-          (q4.linhasC || []).forEach(l => {
-            adicionarLinhaAnexoL04C();
-            const tr = document.querySelector("#tabelaAnexoL04C tbody tr:last-child");
-            tr.querySelector(".al04c-nifentidade").value = l.nifEntidade || "";
-            tr.querySelector(".al04c-codatividadep2010").value = l.codAtividadeP2010 || "";
-            tr.querySelector(".al04c-codatividadep2019").value = l.codAtividadeP2019 || "";
-            tr.querySelector(".al04c-codatividadep2024").value = l.codAtividadeP2024 || "";
-            tr.querySelector(".al04c-codentidade").value = l.codEntidade || "";
-            tr.querySelector(".al04c-lucro").value = l.lucro || "";
-            tr.querySelector(".al04c-prejuizo").value = l.prejuizo || "";
-          });
-          (q4.linhasD || []).forEach(l => {
-            adicionarLinhaAnexoL04D();
-            const tr = document.querySelector("#tabelaAnexoL04D tbody tr:last-child");
-            tr.querySelector(".al04d-nifentidade").value = l.nifEntidade || "";
-            tr.querySelector(".al04d-campoq4anexod").value = l.campoQ4AnexoD || "";
-            tr.querySelector(".al04d-codatividadep2010").value = l.codAtividadeP2010 || "";
-            tr.querySelector(".al04d-codatividadep2019").value = l.codAtividadeP2019 || "";
-            tr.querySelector(".al04d-codatividadep2024").value = l.codAtividadeP2024 || "";
-            tr.querySelector(".al04d-codentidade").value = l.codEntidade || "";
-            tr.querySelector(".al04d-rendimento").value = l.rendimento || "";
-          });
-        }
-        if (al.quadro05) {
-          const q5 = al.quadro05;
-          (q5.linhasA || []).forEach(l => {
-            adicionarLinhaAnexoL05A();
-            const tr = document.querySelector("#tabelaAnexoL05A tbody tr:last-child");
-            tr.querySelector(".al05a-quadro").value = l.quadro || "";
-            tr.querySelector(".al05a-nlinha").value = l.nlinha || "";
-            tr.querySelector(".al05a-codatividadep2010").value = l.codAtividadeP2010 || "";
-            tr.querySelector(".al05a-codatividadep2019").value = l.codAtividadeP2019 || "";
-            tr.querySelector(".al05a-catAouB").value = l.catAouB || "";
-            tr.querySelector(".al05a-pais").value = l.codPais || "";
-            tr.querySelector(".al05a-rendimento").value = l.rendimento || "";
-            tr.querySelector(".al05a-comimposto").value = l.comImpostoPagoEstrangeiro || "";
-            tr.querySelector(".al05a-semimposto").checked = !!l.semImpostoPagoEstrangeiro;
-          });
-          (q5.linhasB || []).forEach(l => {
-            adicionarLinhaAnexoL05B();
-            const tr = document.querySelector("#tabelaAnexoL05B tbody tr:last-child");
-            tr.querySelector(".al05b-quadro").value = l.quadro || "";
-            tr.querySelector(".al05b-nlinha").value = l.nlinha || "";
-            tr.querySelector(".al05b-codrendimento").value = l.codRendimento || "";
-            tr.querySelector(".al05b-catAouH").value = l.catAouH || "";
-            tr.querySelector(".al05b-pais").value = l.codPais || "";
-            tr.querySelector(".al05b-rendimento").value = l.rendimento || "";
-            tr.querySelector(".al05b-comimposto").value = l.comImpostoPagoEstrangeiro || "";
-            tr.querySelector(".al05b-semimposto").checked = !!l.semImpostoPagoEstrangeiro;
-          });
-        }
-        if (al.quadro06) {
-          const q6 = al.quadro06;
-          document.getElementById("al06aCatA").value = q6.opcaoCatA || "";
-          document.getElementById("al06aCatB").value = q6.opcaoCatB || "";
-          if (q6.tornouResidenteAte202003 !== undefined) {
-            document.getElementById("al06bTornouResidente").value = q6.tornouResidenteAte202003 ? "S" : "N";
-          }
-          if (q6.optaNovoRegime !== undefined) {
-            document.getElementById("al06bOptaNovoRegime").value = q6.optaNovoRegime ? "S" : "N";
-          }
-          document.getElementById("al06bOpcaoQ5B").value = q6.opcaoRendimentosQ5B || "";
-          document.getElementById("al06cMetodoQ6C1").value = q6.metodoQ6C1 || "";
-          document.getElementById("al06cMetodoQ6C2").value = q6.metodoQ6C2 || "";
-        }
-        if (al.quadro07) {
-          const q7 = al.quadro07;
-          document.getElementById("al07CatA").value = q7.opcaoCatA || "";
-          document.getElementById("al07CatB").value = q7.opcaoCatB || "";
-        }
-      }
 
       const camposAnexoBNaInterface = [
         "regimeSimplificado", "atoIsolado", "naturezaProfComInd", "naturezaAgricola",

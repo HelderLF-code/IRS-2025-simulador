@@ -1665,10 +1665,10 @@ function temDadosQuadro11AnexoJ(q11) {
 // prediais), Quadro 8 (categoria E — capitais), Quadro 9 (categoria G — mais-valias e
 // outros incrementos patrimoniais), Quadro 10 (rendimentos de anos anteriores — nomes de
 // campo das linhas não confirmados, ver nota acima) e Quadro 11 (contas no estrangeiro).
-function buildAnexoJ(model) {
+function buildAnexoJ(model, titularNifPorOmissao, j, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const j = model.anexoJ || {};
-  const pass = model.anexoJPassthrough || {};
+  j = j || {};
+  pass = pass || {};
   const campoC02 = tributacaoConjunta ? el("AnexoJq03C02", nifB) : "";
   const nacionalidades = j.nacionalidades || [];
   // Campos 04/05/06 (nacionalidades) são omitidos por completo quando não preenchidos —
@@ -1678,8 +1678,9 @@ function buildAnexoJ(model) {
     .slice(0, 3)
     .map((n, idx) => n ? el(`AnexoJq03C0${4 + idx}`, n) : "")
     .join("");
+  const titularNif = j.titularNif || titularNifPorOmissao;
   const quadro03 = `<Quadro03>` +
-    el("AnexoJq03C01", nifA) + campoC02 + el("AnexoJq03C03", j.titularNif || nifA) +
+    el("AnexoJq03C01", nifA) + campoC02 + el("AnexoJq03C03", titularNif) +
     camposNacionalidade +
     `</Quadro03>`;
 
@@ -1692,7 +1693,7 @@ function buildAnexoJ(model) {
   const quadro10 = temDadosQuadro10AnexoJ(j.quadro10) ? buildQuadro10AnexoJ(j.quadro10) : (pass.Quadro10 || `<Quadro10/>`);
   const quadro11 = temDadosQuadro11AnexoJ(j.quadro11) ? buildQuadro11AnexoJ(j.quadro11) : (pass.Quadro11 || `<Quadro11/>`);
 
-  return `<AnexoJ id="${esc(nifA)}">` +
+  return `<AnexoJ id="${esc(titularNif)}">` +
     `<Quadro02>${el("AnexoJq02C01", ano)}</Quadro02>` +
     quadro03 +
     quadro04 +
@@ -1704,6 +1705,21 @@ function buildAnexoJ(model) {
     quadro10 +
     quadro11 +
     `</AnexoJ>`;
+}
+
+// Gera um <AnexoJ> por titular. `model.anexoJPorTitular` ({A, B}, cada um opcional) é a
+// forma multi-titular — um por sujeito passivo, como no XML real de um casal em que ambos
+// têm rendimentos do estrangeiro; quando ausente, cai para a forma singular antiga
+// (`model.anexoJ`/`model.anexoJPassthrough`, sempre tratada como titular A), para
+// compatibilidade com código e testes existentes. O titular A sai sempre (mesmo vazio, à
+// imagem do comportamento anterior); o titular B só sai quando tiver dados próprios.
+function buildAnexoJTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoJPorTitular || { A: model.anexoJ };
+  const passPorTitular = model.anexoJPassthroughPorTitular || { A: model.anexoJPassthrough };
+  const partes = [buildAnexoJ(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoJ(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 // Anexo L (residente não habitual / incentivo fiscal à investigação científica e inovação —
@@ -1854,17 +1870,18 @@ function temDadosQuadro07AnexoL(q07) {
 // Anexo L (residente não habitual / incentivo fiscal à investigação científica e inovação),
 // 7 quadros, todos com interface própria. Nomes de campo confirmados contra um exemplo
 // real, exceto onde assinalado nas notas acima.
-function buildAnexoL(model) {
+function buildAnexoL(model, titularNifPorOmissao, l, pass) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
-  const l = model.anexoL || {};
-  const pass = model.anexoLPassthrough || {};
+  l = l || {};
+  pass = pass || {};
 
   const quadro01 = `<Quadro01>` +
     (l.regime === "RNH" ? el("AnexoLq01B01", 1) : l.regime === "IFICI" ? el("AnexoLq01B02", 2) : "") +
     `</Quadro01>`;
   const campoC02 = tributacaoConjunta ? el("AnexoLq03C02", nifB) : "";
+  const titularNif = l.titularNif || titularNifPorOmissao;
   const quadro03 = `<Quadro03>` +
-    el("AnexoLq03C01", nifA) + campoC02 + el("AnexoLq03C03", l.titularNif || nifA) +
+    el("AnexoLq03C01", nifA) + campoC02 + el("AnexoLq03C03", titularNif) +
     (l.obteveEstatutoRNHAte2019 !== undefined ? el("AnexoLq03B04", l.obteveEstatutoRNHAte2019 ? "S" : "N") : "") +
     `</Quadro03>`;
 
@@ -1873,7 +1890,7 @@ function buildAnexoL(model) {
   const quadro06 = temDadosQuadro06AnexoL(l.quadro06) ? buildQuadro06AnexoL(l.quadro06) : (pass.Quadro06 || `<Quadro06/>`);
   const quadro07 = temDadosQuadro07AnexoL(l.quadro07) ? buildQuadro07AnexoL(l.quadro07) : (pass.Quadro07 || `<Quadro07/>`);
 
-  return `<AnexoL id="${esc(nifA)}">` +
+  return `<AnexoL id="${esc(titularNif)}">` +
     quadro01 +
     `<Quadro02>${el("AnexoLq02C01", ano)}</Quadro02>` +
     quadro03 +
@@ -1882,6 +1899,18 @@ function buildAnexoL(model) {
     quadro06 +
     quadro07 +
     `</AnexoL>`;
+}
+
+// Gera um <AnexoL> por titular, à imagem de `buildAnexoJTodos` — titular A sai sempre
+// (mesmo vazio), titular B só quando tiver dados próprios (`model.anexoLPorTitular`); cai
+// para a forma singular antiga (`model.anexoL`/`model.anexoLPassthrough`) quando ausente.
+function buildAnexoLTodos(model) {
+  const { nifA, nifB } = model.agregado;
+  const porTitular = model.anexoLPorTitular || { A: model.anexoL };
+  const passPorTitular = model.anexoLPassthroughPorTitular || { A: model.anexoLPassthrough };
+  const partes = [buildAnexoL(model, nifA, porTitular.A, passPorTitular.A)];
+  if (porTitular.B) partes.push(buildAnexoL(model, nifB, porTitular.B, passPorTitular.B));
+  return partes.join("");
 }
 
 function buildAnexoSS(model) {
@@ -1912,8 +1941,8 @@ function buildModelo3XML(model) {
     partes.push(buildAnexoG(model));
     partes.push(pass.AnexoG1 || buildAnexoEsqueleto("AnexoG1", "AnexoG1", model, ["04", "05", "06", "07", "08"], true));
     partes.push(buildAnexoH(model));
-    partes.push(buildAnexoJ(model));
-    partes.push(buildAnexoL(model));
+    partes.push(buildAnexoJTodos(model));
+    partes.push(buildAnexoLTodos(model));
     partes.push(pass.AnexoSS || buildAnexoSS(model));
   }
 

@@ -255,9 +255,18 @@ regenerar o `simulador-irs.html`.
   ficheiro real da AT para validar os nomes escolhidos. Este anexo espelha as categorias
   A/H/B/F/E/G do território português, mas para rendimentos obtidos fora de Portugal — e
   tem agora os 11 quadros com interface própria.
-  **Entra no cálculo da estimativa**: todo o anexo pertence a um único titular (seletor A/B
-  só de apoio ao cálculo, junto ao Quadro 3A — o NIF oficial desse quadro não diz a qual dos
-  dois sujeitos passivos do agregado corresponde). Quadro 4 (trabalho dependente) e Quadro 5
+  **Multi-titular** (corrigido nesta versão): cada sujeito passivo (A/B) tem o seu próprio
+  Anexo J — como no XML real de um casal em que ambos têm rendimentos do estrangeiro, com um
+  `<AnexoJ id="NIF">` por titular. A versão anterior só suportava um Anexo J por declaração
+  (com um seletor calc-only indicando a quem pertencia), pelo que o Anexo J do segundo
+  titular era simplesmente ignorado na importação — confirmado ao testar com um XML real de
+  um casal em que ambos tinham Anexo J e Anexo L próprios. A interface mostra um titular de
+  cada vez (abas "Sujeito passivo A/B" no topo do painel); os dados de cada titular ficam
+  guardados em memória ao trocar de aba (`trocarTitularAnexoJ`), e tanto o cálculo como a
+  exportação XML usam sempre os dois. A importação lê todos os `<AnexoJ>`/`<AnexoL>` do
+  ficheiro e associa cada um ao titular A ou B comparando o atributo `id` com o NIF de cada
+  sujeito passivo (Rosto, Quadro 03).
+  **Entra no cálculo da estimativa**: Quadro 4 (trabalho dependente) e Quadro 5
   (pensões) somam-se ao mesmo titular da Categoria A nacional — a mesma dedução específica
   do art.º 25.º aplica-se ao conjunto. Quadro 6 (empresarial/profissional) soma-se à
   Categoria B, com os coeficientes do regime simplificado aplicados por analogia direta de
@@ -313,9 +322,11 @@ regenerar o `simulador-irs.html`.
   casos, só o valor mudou; o erro afetava tanto a exportação como a importação (que inferia
   a escolha de qual tag estava presente, em vez de ler o valor dentro dela), impedindo
   importar corretamente a opção pela tributação autónoma sempre que não fosse a de número
-  mais baixo do par. Nomes de campo confirmados contra um exemplo real. Campo calc-only
-  `alTitularCalc` (A/B, não exportado, à imagem de `ajTitularCalc` do Anexo J) indica a quem
-  este anexo pertence para efeitos de cruzamento com o Anexo J. Cálculo: (1) IFICI — taxa
+  mais baixo do par. Nomes de campo confirmados contra um exemplo real. **Multi-titular**:
+  tal como o Anexo J, cada sujeito passivo tem o seu próprio Anexo L (abas "Sujeito passivo
+  A/B"); o emparelhamento com o Anexo J do mesmo titular é agora estrutural (cada par
+  Anexo J/Anexo L de um titular é processado junto), já não depende de um seletor calc-only
+  a indicar a quem cada anexo pertence. Cálculo: (1) IFICI — taxa
   especial de 20% (art.º 58.º-A, n.º 2, do EBF) sobre o rendimento líquido aproximado das
   Categorias A/B nacionais já cruzadas no Quadro 4A/4B (a mesma proporção líquido/bruto do
   titular, em Categoria A, ou da atividade modelada no Anexo B, em Categoria B — só há uma
@@ -361,6 +372,14 @@ regenerar o `simulador-irs.html`.
   redação em vigor para 2025 — sem efeito de cálculo a implementar. Ficam fora do cálculo:
   Quadros 4C/4D (contabilidade organizada/rendimentos imputados — sem Anexo C/D nesta
   aplicação) e Quadro 6C (eliminação da dupla tributação por convenção).
+  **Limitação conhecida (regimes mistos entre titulares):** o cálculo por titular (acima) é
+  sempre exato — cada Anexo J/L é processado com o regime e a isenção do seu próprio
+  titular. Mas a carta ao cliente e o painel interno "Demonstração de liquidação" ainda
+  mostram os totais de isenção/estrangeiro combinados dos dois titulares numa única secção
+  (não separada por titular); num agregado em que só um dos dois beneficia de RNH/IFICI, as
+  notas de isenção aparecem como aplicando-se "ao estrangeiro" em geral, sem indicar que só
+  cobrem o titular correspondente — o valor da coleta continua certo, só a redação da nota
+  é que fica menos precisa nesse caso específico.
 - Cálculo: Categoria A/H (dedução específica — maior valor entre 8,54×IAS, art.º 25.º,
   n.º 1, al. a) e n.º 2, do CIRS, e as contribuições obrigatórias efetivamente descontadas
   — aplicada **por titular** (sujeito passivo A, B e cada dependente com rendimento próprio
@@ -682,8 +701,10 @@ perda de informação.
 
 1. **Rosto Quadros 7, 8B, 11, 13** — significado e nomes de campo já confirmados num
    exemplo real (ver comentários em `src/xml/parse.js`), mas ainda sem interface própria.
-2. **Anexo B/J/L/SS com 2 sujeitos passivos** — confirmar como o segundo anexo se repete
-   (atributo `id` com o NIF de cada titular) quando ambos têm rendimentos próprios nesse anexo.
+2. **Anexo B/SS com 2 sujeitos passivos** — confirmar como o segundo anexo se repete
+   (atributo `id` com o NIF de cada titular) quando ambos têm rendimentos próprios nesse
+   anexo. O Anexo J e o Anexo L já suportam um por titular (ver secções acima) — resolvido
+   ao testar com um XML real de um casal em que ambos tinham Anexo J e Anexo L próprios.
 3. **Anexo B, Quadro 17C/17D** — nomes de campo (`AnexoBq17C17051-17054`, `AnexoBq17DT01`)
    extrapolados do padrão confirmado no 17A/17B, não validados contra um exemplo com a
    opção "declarar despesas em alternativa" preenchida. **Anexo B, Quadro 10C — modalidade
