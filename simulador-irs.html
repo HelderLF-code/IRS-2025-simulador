@@ -851,6 +851,41 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   </div>
 </div>
 </details>
+<details class="quadro"><summary>Informações complementares (Quadro 13)</summary>
+<p class="aviso-topo">
+  Confirmado contra as instruções de preenchimento oficiais do Anexo B. Só os Quadros 13B
+  (total das vendas/prestações de serviços) e 13G (criptoativos/perda da qualidade de
+  residente) têm aqui interface própria e entram na exportação XML — os restantes (13A
+  subsídios, 13C rendimentos de anos anteriores, 13D prédios com gastos do art.º 41.º, 13E
+  floresta, 13F alojamento local em área de contenção, 13H imóveis de alojamento local
+  transferidos para arrendamento) continuam só capturados tal como vieram de um XML
+  importado, sem interface própria ainda.
+</p>
+<div class="row">
+  <div><label>Vendas — ano N (€) <small class="hint">(1301)</small></label><input id="anexoB13VendasN" type="number" step="0.01"></div>
+  <div><label>Vendas — ano N-1 (€) <small class="hint">(1302)</small></label><input id="anexoB13VendasN1" type="number" step="0.01"></div>
+  <div><label>Vendas — ano N-2 (€) <small class="hint">(1303)</small></label><input id="anexoB13VendasN2" type="number" step="0.01"></div>
+</div>
+<div class="row">
+  <div><label>Prestações de serviços e outros rendimentos — ano N (€) <small class="hint">(1304)</small></label><input id="anexoB13PrestacoesN" type="number" step="0.01"></div>
+  <div><label>Prestações de serviços e outros rendimentos — ano N-1 (€) <small class="hint">(1305)</small></label><input id="anexoB13PrestacoesN1" type="number" step="0.01"></div>
+  <div><label>Prestações de serviços e outros rendimentos — ano N-2 (€) <small class="hint">(1306)</small></label><input id="anexoB13PrestacoesN2" type="number" step="0.01"></div>
+</div>
+<p class="aviso-topo">
+  O total das prestações de serviços e outros rendimentos (1304-1306) inclui, além dos
+  rendimentos dos Quadros 4A/4B/4C: rendimentos prediais e de capitais imputáveis à
+  atividade, o saldo de mais e menos-valias da atividade, indemnizações, cessação temporária
+  de exploração, e subsídios/subvenções.
+</p>
+<div class="row">
+  <div><label>Operações com criptoativos no âmbito da atividade? <small class="hint">(13G, campos 03/04)</small></label>
+    <select id="anexoB13Criptoativos"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+  <div><label>Perda da qualidade de residente no ano? <small class="hint">(13G, campos 05/06 — só se Sim acima)</small></label>
+    <select id="anexoB13PerdaResidencia"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+</div>
+</details>
 </div>
 
 <div class="painel" id="painel-anexoE">
@@ -5618,6 +5653,49 @@ function temDadosQuadro10AnexoB(q10) {
 // atividade agrícola plurianual, alojamento local, etc.) ainda não têm interface própria —
 // são preservados tal como vieram de uma importação (model.anexoBPassthrough), ou ficam
 // vazios se se começar uma declaração em branco.
+// Anexo B, Quadro 13B (total das vendas/prestações de serviços e outros rendimentos dos
+// últimos 3 anos) e 13G (criptoativos/perda da qualidade de residente) — confirmado contra
+// as instruções de preenchimento oficiais do Anexo B. "SomaC01/02/03" (soma de vendas +
+// prestações, por ano) é um campo de preenchimento automático no impresso oficial, por isso
+// é sempre recalculado aqui a partir dos valores declarados, nunca lido de um valor
+// guardado. Os campos 03/04 e 05/06 do 13G são pares Sim/Não que partilham uma única tag
+// fixa com valor "S"/"N" (mesmo padrão corrigido no Anexo L, Quadro 6/7).
+function temDadosQuadro13AnexoB(q13) {
+  if (!q13) return false;
+  const vendas = q13.vendas || {};
+  const prestacoes = q13.prestacoes || {};
+  return [vendas.n, vendas.n1, vendas.n2, prestacoes.n, prestacoes.n1, prestacoes.n2].some(v => v !== undefined && v !== "") ||
+    q13.criptoativos !== undefined || q13.perdaResidencia !== undefined;
+}
+
+function buildQuadro13AnexoB(q13, passAntes, passMeio, passDepois) {
+  const vendas = q13.vendas || {};
+  const prestacoes = q13.prestacoes || {};
+  const numOuZero = v => (v !== undefined && v !== "" ? Number(v) : 0);
+  const temVendasOuPrestacoes = [vendas.n, vendas.n1, vendas.n2, prestacoes.n, prestacoes.n1, prestacoes.n2]
+    .some(v => v !== undefined && v !== "");
+
+  // Ordem do impresso oficial: 13A (passAntes), 13B (campos abaixo), 13C/13D/13E/13F
+  // (passMeio), 13G (campos abaixo), 13H (passDepois).
+  let corpo = passAntes || "";
+  if (vendas.n !== undefined && vendas.n !== "") corpo += el("AnexoBq13C1301", moeda(vendas.n));
+  if (vendas.n1 !== undefined && vendas.n1 !== "") corpo += el("AnexoBq13C1302", moeda(vendas.n1));
+  if (vendas.n2 !== undefined && vendas.n2 !== "") corpo += el("AnexoBq13C1303", moeda(vendas.n2));
+  if (prestacoes.n !== undefined && prestacoes.n !== "") corpo += el("AnexoBq13C1304", moeda(prestacoes.n));
+  if (prestacoes.n1 !== undefined && prestacoes.n1 !== "") corpo += el("AnexoBq13C1305", moeda(prestacoes.n1));
+  if (prestacoes.n2 !== undefined && prestacoes.n2 !== "") corpo += el("AnexoBq13C1306", moeda(prestacoes.n2));
+  if (temVendasOuPrestacoes) {
+    corpo += el("AnexoBq13SomaC01", moeda(numOuZero(vendas.n) + numOuZero(prestacoes.n)));
+    corpo += el("AnexoBq13SomaC02", moeda(numOuZero(vendas.n1) + numOuZero(prestacoes.n1)));
+    corpo += el("AnexoBq13SomaC03", moeda(numOuZero(vendas.n2) + numOuZero(prestacoes.n2)));
+  }
+  corpo += passMeio || "";
+  if (q13.criptoativos !== undefined) corpo += el("AnexoBq13B03", q13.criptoativos ? "S" : "N");
+  if (q13.perdaResidencia !== undefined) corpo += el("AnexoBq13B05", q13.perdaResidencia ? "S" : "N");
+  corpo += passDepois || "";
+  return `<Quadro13>${corpo}</Quadro13>`;
+}
+
 function buildAnexoB(model) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
   const b = model.anexoB || {};
@@ -5701,14 +5779,22 @@ function buildAnexoB(model) {
   const quadro10 = temDadosQuadro10AnexoB(b.quadro10)
     ? buildQuadro10AnexoB(b.quadro10)
     : (pass.Quadro10 || `<Quadro10/>`);
+  const temPassthroughQuadro13 = pass.Quadro13Antes || pass.Quadro13Meio || pass.Quadro13Depois;
+  const quadro13 = temDadosQuadro13AnexoB(b.quadro13)
+    ? buildQuadro13AnexoB(b.quadro13, pass.Quadro13Antes, pass.Quadro13Meio, pass.Quadro13Depois)
+    : (temPassthroughQuadro13
+      ? `<Quadro13>${(pass.Quadro13Antes || "") + (pass.Quadro13Meio || "") + (pass.Quadro13Depois || "")}</Quadro13>`
+      : `<Quadro13/>`);
   const quadro17 = temDadosQuadro17(b.quadro17)
     ? buildQuadro17(b.quadro17)
     : (pass.Quadro17 || `<Quadro17/>`);
 
-  const quadros11a16 = [11, 12, 13, 14, 15, 16].map(i => {
+  const quadros11a16 = [11, 12, 14, 15, 16].map(i => {
     const numero = String(i).padStart(2, "0");
     return pass[`Quadro${numero}`] || `<Quadro${numero}/>`;
-  }).join("");
+  });
+  quadros11a16.splice(2, 0, quadro13); // ordem: 11, 12, 13, 14, 15, 16
+  const quadros11a16Texto = quadros11a16.join("");
   const quadro18 = pass.Quadro18 || `<Quadro18/>`;
 
   return `<AnexoB id="${esc(nifA)}">` +
@@ -5723,7 +5809,7 @@ function buildAnexoB(model) {
     quadro08 +
     quadro09 +
     quadro10 +
-    quadros11a16 +
+    quadros11a16Texto +
     quadro17 +
     quadro18 +
     `</AnexoB>`;
@@ -7204,6 +7290,47 @@ function parseQuadro10AnexoB(q10) {
   };
 }
 
+// Anexo B, Quadro 13 (informações complementares) — confirmado contra as instruções de
+// preenchimento oficiais do Anexo B fornecidas pelo utilizador. Só os sub-quadros B (total
+// das vendas/prestações de serviços dos últimos 3 anos, campos 1301-1306) e G (criptoativos/
+// perda da qualidade de residente, campos 03-06) têm aqui modelo próprio; os campos 03/04 e
+// 05/06 do G são pares Sim/Não que partilham uma única tag fixa (a do número mais baixo do
+// par) com valor "S"/"N" — confirmado o mesmo padrão já corrigido no Anexo L, Quadro 6/7 (ver
+// nota em build.js). Os restantes sub-quadros (13A subsídios, 13C rendimentos de anos
+// anteriores, 13D prédios com gastos do art.º 41.º, 13E floresta, 13F alojamento local em
+// área de contenção, 13H imóveis de alojamento local transferidos) ficam preservados tal
+// como vieram do XML, sem modelo próprio ainda — nomes de campo das respetivas tabelas por
+// confirmar contra um exemplo real preenchido.
+function parseQuadro13AnexoB(q13) {
+  if (!temConteudo(q13)) return { quadro13: undefined, quadro13Passthrough: undefined };
+
+  const vendas = { n: texto(q13, "AnexoBq13C1301"), n1: texto(q13, "AnexoBq13C1302"), n2: texto(q13, "AnexoBq13C1303") };
+  const prestacoes = { n: texto(q13, "AnexoBq13C1304"), n1: texto(q13, "AnexoBq13C1305"), n2: texto(q13, "AnexoBq13C1306") };
+  const temVendasOuPrestacoes = Object.values(vendas).some(v => v !== undefined) || Object.values(prestacoes).some(v => v !== undefined);
+
+  const criptoativosTxt = texto(q13, "AnexoBq13B03");
+  const criptoativos = criptoativosTxt === undefined ? undefined : criptoativosTxt === "S";
+  const perdaResidenciaTxt = texto(q13, "AnexoBq13B05");
+  const perdaResidencia = perdaResidenciaTxt === undefined ? undefined : perdaResidenciaTxt === "S";
+
+  const quadro13 = (temVendasOuPrestacoes || criptoativos !== undefined || perdaResidencia !== undefined)
+    ? { vendas, prestacoes, criptoativos, perdaResidencia }
+    : undefined;
+
+  // Preservam-se em 3 fragmentos separados, para poderem ser reinseridos nas posições certas
+  // relativas aos campos acima (ordem do impresso oficial: 13A, 13B, 13C, 13D, 13E, 13F, 13G,
+  // 13H) em vez de ficarem todos atirados para o fim.
+  const serializarTags = tags => tags.map(tag => serializar(filho(q13, tag))).filter(Boolean).join("") || undefined;
+  const passthroughAntes = serializarTags(["AnexoBq13AT01"]);
+  const passthroughMeio = serializarTags([
+    "AnexoBq13CT01", "AnexoBq13CT02", "AnexoBq13C1351", "AnexoBq13C1352",
+    "AnexoBq13DT01", "AnexoBq13C1371", "AnexoBq13C1372", "AnexoBq13B01", "AnexoBq13FT01"
+  ]);
+  const passthroughDepois = serializarTags(["AnexoBq13HT01"]);
+
+  return { quadro13, quadro13PassthroughAntes: passthroughAntes, quadro13PassthroughMeio: passthroughMeio, quadro13PassthroughDepois: passthroughDepois };
+}
+
 function parseAnexoB(anexoB) {
   if (!anexoB) return { anexoB: undefined, anexoBPassthrough: {}, anexoBTemDados: false };
 
@@ -7271,25 +7398,31 @@ function parseAnexoB(anexoB) {
   const q08 = filho(anexoB, "Quadro08");
   const q09b = filho(anexoB, "Quadro09");
   const q10b = filho(anexoB, "Quadro10");
+  const q13 = filho(anexoB, "Quadro13");
   const q17 = filho(anexoB, "Quadro17");
   b.quadro07 = parseQuadro07(q07);
   b.quadro08 = parseQuadro08AnexoB(q08);
   b.quadro09 = parseQuadro09AnexoB(q09b);
   b.quadro10 = parseQuadro10AnexoB(q10b);
+  const { quadro13, quadro13PassthroughAntes, quadro13PassthroughMeio, quadro13PassthroughDepois } = parseQuadro13AnexoB(q13);
+  b.quadro13 = quadro13;
   b.quadro17 = parseQuadro17(q17);
 
   const passthrough = {};
-  [11, 12, 13, 14, 15, 16, 18].forEach(i => {
+  [11, 12, 14, 15, 16, 18].forEach(i => {
     const numero = String(i).padStart(2, "0");
     const elQ = filho(anexoB, `Quadro${numero}`);
     if (temConteudo(elQ)) passthrough[`Quadro${numero}`] = serializar(elQ);
   });
+  if (quadro13PassthroughAntes) passthrough.Quadro13Antes = quadro13PassthroughAntes;
+  if (quadro13PassthroughMeio) passthrough.Quadro13Meio = quadro13PassthroughMeio;
+  if (quadro13PassthroughDepois) passthrough.Quadro13Depois = quadro13PassthroughDepois;
 
   // Sinal direto (a partir da estrutura do XML) de que há atividade real de Anexo B,
   // usado para decidir se se deve voltar a emitir os quadros 3B/5/6 ao reexportar
   // sem reduzir tudo a um "Não" implícito quando não há realmente nada preenchido.
   const anexoBTemDados = temConteudo(q01) || temConteudo(q04) || temConteudo(q05) || temConteudo(q06) ||
-    temConteudo(q07) || temConteudo(q08) || temConteudo(q09b) || temConteudo(q10b) || temConteudo(q17) ||
+    temConteudo(q07) || temConteudo(q08) || temConteudo(q09b) || temConteudo(q10b) || temConteudo(q13) || temConteudo(q17) ||
     Object.keys(passthrough).length > 0;
 
   return { anexoB: b, anexoBPassthrough: passthrough, anexoBTemDados };
@@ -10733,6 +10866,33 @@ if (typeof module !== "undefined" && module.exports) {
     };
   }
 
+  // Quadro 13 (informações complementares): só os sub-quadros B (vendas/prestações dos
+  // últimos 3 anos) e G (criptoativos/perda da qualidade de residente) têm aqui interface
+  // própria — confirmado contra as instruções de preenchimento oficiais do Anexo B.
+  function lerQuadro13AnexoB() {
+    const vendas = {
+      n: document.getElementById("anexoB13VendasN").value || undefined,
+      n1: document.getElementById("anexoB13VendasN1").value || undefined,
+      n2: document.getElementById("anexoB13VendasN2").value || undefined
+    };
+    const prestacoes = {
+      n: document.getElementById("anexoB13PrestacoesN").value || undefined,
+      n1: document.getElementById("anexoB13PrestacoesN1").value || undefined,
+      n2: document.getElementById("anexoB13PrestacoesN2").value || undefined
+    };
+    const criptoativosValor = document.getElementById("anexoB13Criptoativos").value;
+    const criptoativos = criptoativosValor === "" ? undefined : criptoativosValor === "S";
+    const perdaResidenciaValor = document.getElementById("anexoB13PerdaResidencia").value;
+    const perdaResidencia = perdaResidenciaValor === "" ? undefined : perdaResidenciaValor === "S";
+
+    const temDados = Object.values(vendas).some(v => v !== undefined) ||
+      Object.values(prestacoes).some(v => v !== undefined) ||
+      criptoativos !== undefined || perdaResidencia !== undefined;
+    if (!temDados) return undefined;
+
+    return { vendas, prestacoes, criptoativos, perdaResidencia };
+  }
+
   function lerAnexoB() {
     const rendimentosBrutos = [...document.querySelectorAll("#tabelaAnexoBRendimentos tbody tr")].map(tr => ({
       codigo: tr.querySelector(".ab-r-codigo").value,
@@ -10760,6 +10920,7 @@ if (typeof module !== "undefined" && module.exports) {
       quadro08: lerQuadro08AnexoB(),
       quadro09: lerQuadro09AnexoB(),
       quadro10: lerQuadro10AnexoB(),
+      quadro13: lerQuadro13AnexoB(),
       quadro17: lerQuadro17AnexoB(),
       categoriaA: {
         unicaEntidade: document.getElementById("anexoBUnicaEntidade").checked,
@@ -13785,6 +13946,14 @@ if (typeof module !== "undefined" && module.exports) {
       document.getElementById("anexoB10DestinoUE").value = "";
       document.getElementById("anexoB10DestinoOutro").value = "";
       document.getElementById("anexoB10Modalidade").value = "";
+      document.getElementById("anexoB13VendasN").value = "";
+      document.getElementById("anexoB13VendasN1").value = "";
+      document.getElementById("anexoB13VendasN2").value = "";
+      document.getElementById("anexoB13PrestacoesN").value = "";
+      document.getElementById("anexoB13PrestacoesN1").value = "";
+      document.getElementById("anexoB13PrestacoesN2").value = "";
+      document.getElementById("anexoB13Criptoativos").value = "";
+      document.getElementById("anexoB13PerdaResidencia").value = "";
       document.getElementById("anexoB17001").value = "";
       document.getElementById("anexoB17002").value = "";
       document.querySelector("#tabelaAnexoB17Entidades tbody").innerHTML = "";
@@ -14530,6 +14699,18 @@ if (typeof module !== "undefined" && module.exports) {
           document.getElementById("anexoB10DestinoUE").value = q10.destinoUE || "";
           document.getElementById("anexoB10DestinoOutro").value = q10.destinoOutro || "";
           document.getElementById("anexoB10Modalidade").value = q10.modalidadePagamento || "";
+        }
+
+        if (b.quadro13) {
+          const q13 = b.quadro13;
+          document.getElementById("anexoB13VendasN").value = (q13.vendas && q13.vendas.n) || "";
+          document.getElementById("anexoB13VendasN1").value = (q13.vendas && q13.vendas.n1) || "";
+          document.getElementById("anexoB13VendasN2").value = (q13.vendas && q13.vendas.n2) || "";
+          document.getElementById("anexoB13PrestacoesN").value = (q13.prestacoes && q13.prestacoes.n) || "";
+          document.getElementById("anexoB13PrestacoesN1").value = (q13.prestacoes && q13.prestacoes.n1) || "";
+          document.getElementById("anexoB13PrestacoesN2").value = (q13.prestacoes && q13.prestacoes.n2) || "";
+          if (q13.criptoativos !== undefined) document.getElementById("anexoB13Criptoativos").value = q13.criptoativos ? "S" : "N";
+          if (q13.perdaResidencia !== undefined) document.getElementById("anexoB13PerdaResidencia").value = q13.perdaResidencia ? "S" : "N";
         }
 
         if (b.quadro17) {

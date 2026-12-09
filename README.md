@@ -51,10 +51,26 @@ regenerar o `simulador-irs.html`.
   (art.ºs 44.º e seguintes do CIRS para mais-valias imobiliárias, art.º 10.º-A para partes
   sociais), só a captura/exportação dos dados. Quadro 17 (despesas e encargos para efeitos
   do mínimo de despesas da categoria B — 17A/17B confirmados num exemplo real, 17C/17D
-  extrapolados do mesmo padrão, por confirmar). Quadros 11 a 16 e 18 (prejuízos fiscais em
-  sucessão, tributação autónoma, subsídios/alojamento local/RNH/floresta, alienação de
-  imóveis dos AIMI, despesas do art.º 31.º-A, mais-valias por incêndios florestais) ainda
-  sem interface própria.
+  extrapolados do mesmo padrão, por confirmar). Quadro 13 (informações complementares) —
+  confirmado contra as instruções de preenchimento oficiais do Anexo B fornecidas pelo
+  utilizador: só o Quadro 13B (total das vendas e das prestações de serviços/outros
+  rendimentos dos últimos 3 anos — campos 1301-1306, com o "SomaC01/02/03" recalculado a
+  partir dos valores declarados, por ser um campo de preenchimento automático no impresso
+  oficial) e o 13G (criptoativos/perda da qualidade de residente — confirmando, de
+  caminho, que os seus pares Sim/Não "03/04" e "05/06" seguem o mesmo padrão de tag fixa já
+  corrigido no Anexo L, Quadro 6/7: uma só tag, valor "S"/"N") têm interface própria e
+  entram na exportação; os restantes sub-quadros (13A — subsídios recebidos; 13C —
+  rendimentos de anos anteriores incluídos no Quadro 4, regime do art.º 74.º; 13D — prédios
+  com gastos previstos no art.º 41.º CIRS; 13E — contribuições de proprietários/produtores
+  florestais; 13F — alojamento local em área de contenção; 13H — imóveis de alojamento
+  local transferidos para arrendamento, art.º 74.º-A EBF) continuam só capturados tal como
+  vieram de um XML importado (três fragmentos preservados nas posições corretas em torno
+  dos campos acima, para o ficheiro reexportado ficar byte-a-byte igual ao original),
+  porque as suas tabelas não apareceram preenchidas em nenhum exemplo real disponível —
+  nomes de campo das linhas por confirmar antes de lhes dar interface própria. Quadros 11,
+  12, 14, 15, 16 e 18 (prejuízos fiscais em sucessão, tributação autónoma,
+  alojamento local/RNH, alienação de imóveis dos AIMI, despesas do art.º 31.º-A,
+  mais-valias por incêndios florestais) ainda sem interface própria.
 - Anexo E (rendimentos de capitais): Quadro 4A (rendimentos sujeitos a taxas especiais,
   art.º 72.º CIRS), opção pelo englobamento, Quadro 4B (rendimentos sujeitos a taxas
   liberatórias, art.º 71.º CIRS — só relevante com englobamento) e Quadro 5A/5B
@@ -722,10 +738,13 @@ perda de informação.
    de imóveis, reinvestimento, partes sociais) já são capturados e exportados, mas a
    estimativa ainda não os usa no cálculo — regras próprias e complexas (correção
    monetária, percentagem de exclusão de tributação, prazos de detenção, etc.) por
-   implementar. **Anexo B, Quadros 11-16 e 18** — prejuízos fiscais em sucessão,
-   tributação autónoma, subsídios/alojamento local/RNH/floresta, alienação de imóveis dos
-   AIMI, despesas do art.º 31.º-A, mais-valias por incêndios florestais — ainda sem
-   interface própria.
+   implementar. **Anexo B, Quadros 11, 12, 14, 15, 16 e 18** — prejuízos fiscais em
+   sucessão, tributação autónoma, alojamento local/RNH, alienação de imóveis dos AIMI,
+   despesas do art.º 31.º-A, mais-valias por incêndios florestais — ainda sem interface
+   própria. **Anexo B, Quadro 13A/13C/13D/13E/13F/13H** — semântica confirmada contra as
+   instruções de preenchimento oficiais (ver secção "Anexo B" acima), mas nomes de campo
+   das respetivas tabelas por confirmar contra um exemplo real preenchido antes de lhes dar
+   interface própria (só o 13B e o 13G já têm).
 4. **Anexo H, Quadro 6B** — calculados os códigos 601 a 607; os de mecenato (609 em
    diante — científico/social/cultural/ambiental/donativos, dezenas de códigos com
    condições de elegibilidade próprias) continuam só registados no XML, sem entrar no

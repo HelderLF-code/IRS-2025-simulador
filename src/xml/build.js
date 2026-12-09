@@ -1029,6 +1029,49 @@ function temDadosQuadro10AnexoB(q10) {
 // atividade agrícola plurianual, alojamento local, etc.) ainda não têm interface própria —
 // são preservados tal como vieram de uma importação (model.anexoBPassthrough), ou ficam
 // vazios se se começar uma declaração em branco.
+// Anexo B, Quadro 13B (total das vendas/prestações de serviços e outros rendimentos dos
+// últimos 3 anos) e 13G (criptoativos/perda da qualidade de residente) — confirmado contra
+// as instruções de preenchimento oficiais do Anexo B. "SomaC01/02/03" (soma de vendas +
+// prestações, por ano) é um campo de preenchimento automático no impresso oficial, por isso
+// é sempre recalculado aqui a partir dos valores declarados, nunca lido de um valor
+// guardado. Os campos 03/04 e 05/06 do 13G são pares Sim/Não que partilham uma única tag
+// fixa com valor "S"/"N" (mesmo padrão corrigido no Anexo L, Quadro 6/7).
+function temDadosQuadro13AnexoB(q13) {
+  if (!q13) return false;
+  const vendas = q13.vendas || {};
+  const prestacoes = q13.prestacoes || {};
+  return [vendas.n, vendas.n1, vendas.n2, prestacoes.n, prestacoes.n1, prestacoes.n2].some(v => v !== undefined && v !== "") ||
+    q13.criptoativos !== undefined || q13.perdaResidencia !== undefined;
+}
+
+function buildQuadro13AnexoB(q13, passAntes, passMeio, passDepois) {
+  const vendas = q13.vendas || {};
+  const prestacoes = q13.prestacoes || {};
+  const numOuZero = v => (v !== undefined && v !== "" ? Number(v) : 0);
+  const temVendasOuPrestacoes = [vendas.n, vendas.n1, vendas.n2, prestacoes.n, prestacoes.n1, prestacoes.n2]
+    .some(v => v !== undefined && v !== "");
+
+  // Ordem do impresso oficial: 13A (passAntes), 13B (campos abaixo), 13C/13D/13E/13F
+  // (passMeio), 13G (campos abaixo), 13H (passDepois).
+  let corpo = passAntes || "";
+  if (vendas.n !== undefined && vendas.n !== "") corpo += el("AnexoBq13C1301", moeda(vendas.n));
+  if (vendas.n1 !== undefined && vendas.n1 !== "") corpo += el("AnexoBq13C1302", moeda(vendas.n1));
+  if (vendas.n2 !== undefined && vendas.n2 !== "") corpo += el("AnexoBq13C1303", moeda(vendas.n2));
+  if (prestacoes.n !== undefined && prestacoes.n !== "") corpo += el("AnexoBq13C1304", moeda(prestacoes.n));
+  if (prestacoes.n1 !== undefined && prestacoes.n1 !== "") corpo += el("AnexoBq13C1305", moeda(prestacoes.n1));
+  if (prestacoes.n2 !== undefined && prestacoes.n2 !== "") corpo += el("AnexoBq13C1306", moeda(prestacoes.n2));
+  if (temVendasOuPrestacoes) {
+    corpo += el("AnexoBq13SomaC01", moeda(numOuZero(vendas.n) + numOuZero(prestacoes.n)));
+    corpo += el("AnexoBq13SomaC02", moeda(numOuZero(vendas.n1) + numOuZero(prestacoes.n1)));
+    corpo += el("AnexoBq13SomaC03", moeda(numOuZero(vendas.n2) + numOuZero(prestacoes.n2)));
+  }
+  corpo += passMeio || "";
+  if (q13.criptoativos !== undefined) corpo += el("AnexoBq13B03", q13.criptoativos ? "S" : "N");
+  if (q13.perdaResidencia !== undefined) corpo += el("AnexoBq13B05", q13.perdaResidencia ? "S" : "N");
+  corpo += passDepois || "";
+  return `<Quadro13>${corpo}</Quadro13>`;
+}
+
 function buildAnexoB(model) {
   const { ano, nifA, nifB, tributacaoConjunta } = model.agregado;
   const b = model.anexoB || {};
@@ -1112,14 +1155,22 @@ function buildAnexoB(model) {
   const quadro10 = temDadosQuadro10AnexoB(b.quadro10)
     ? buildQuadro10AnexoB(b.quadro10)
     : (pass.Quadro10 || `<Quadro10/>`);
+  const temPassthroughQuadro13 = pass.Quadro13Antes || pass.Quadro13Meio || pass.Quadro13Depois;
+  const quadro13 = temDadosQuadro13AnexoB(b.quadro13)
+    ? buildQuadro13AnexoB(b.quadro13, pass.Quadro13Antes, pass.Quadro13Meio, pass.Quadro13Depois)
+    : (temPassthroughQuadro13
+      ? `<Quadro13>${(pass.Quadro13Antes || "") + (pass.Quadro13Meio || "") + (pass.Quadro13Depois || "")}</Quadro13>`
+      : `<Quadro13/>`);
   const quadro17 = temDadosQuadro17(b.quadro17)
     ? buildQuadro17(b.quadro17)
     : (pass.Quadro17 || `<Quadro17/>`);
 
-  const quadros11a16 = [11, 12, 13, 14, 15, 16].map(i => {
+  const quadros11a16 = [11, 12, 14, 15, 16].map(i => {
     const numero = String(i).padStart(2, "0");
     return pass[`Quadro${numero}`] || `<Quadro${numero}/>`;
-  }).join("");
+  });
+  quadros11a16.splice(2, 0, quadro13); // ordem: 11, 12, 13, 14, 15, 16
+  const quadros11a16Texto = quadros11a16.join("");
   const quadro18 = pass.Quadro18 || `<Quadro18/>`;
 
   return `<AnexoB id="${esc(nifA)}">` +
@@ -1134,7 +1185,7 @@ function buildAnexoB(model) {
     quadro08 +
     quadro09 +
     quadro10 +
-    quadros11a16 +
+    quadros11a16Texto +
     quadro17 +
     quadro18 +
     `</AnexoB>`;

@@ -851,6 +851,41 @@ ao importar uma declaração com dados nesses quadros, são preservados tal como
   </div>
 </div>
 </details>
+<details class="quadro"><summary>Informações complementares (Quadro 13)</summary>
+<p class="aviso-topo">
+  Confirmado contra as instruções de preenchimento oficiais do Anexo B. Só os Quadros 13B
+  (total das vendas/prestações de serviços) e 13G (criptoativos/perda da qualidade de
+  residente) têm aqui interface própria e entram na exportação XML — os restantes (13A
+  subsídios, 13C rendimentos de anos anteriores, 13D prédios com gastos do art.º 41.º, 13E
+  floresta, 13F alojamento local em área de contenção, 13H imóveis de alojamento local
+  transferidos para arrendamento) continuam só capturados tal como vieram de um XML
+  importado, sem interface própria ainda.
+</p>
+<div class="row">
+  <div><label>Vendas — ano N (€) <small class="hint">(1301)</small></label><input id="anexoB13VendasN" type="number" step="0.01"></div>
+  <div><label>Vendas — ano N-1 (€) <small class="hint">(1302)</small></label><input id="anexoB13VendasN1" type="number" step="0.01"></div>
+  <div><label>Vendas — ano N-2 (€) <small class="hint">(1303)</small></label><input id="anexoB13VendasN2" type="number" step="0.01"></div>
+</div>
+<div class="row">
+  <div><label>Prestações de serviços e outros rendimentos — ano N (€) <small class="hint">(1304)</small></label><input id="anexoB13PrestacoesN" type="number" step="0.01"></div>
+  <div><label>Prestações de serviços e outros rendimentos — ano N-1 (€) <small class="hint">(1305)</small></label><input id="anexoB13PrestacoesN1" type="number" step="0.01"></div>
+  <div><label>Prestações de serviços e outros rendimentos — ano N-2 (€) <small class="hint">(1306)</small></label><input id="anexoB13PrestacoesN2" type="number" step="0.01"></div>
+</div>
+<p class="aviso-topo">
+  O total das prestações de serviços e outros rendimentos (1304-1306) inclui, além dos
+  rendimentos dos Quadros 4A/4B/4C: rendimentos prediais e de capitais imputáveis à
+  atividade, o saldo de mais e menos-valias da atividade, indemnizações, cessação temporária
+  de exploração, e subsídios/subvenções.
+</p>
+<div class="row">
+  <div><label>Operações com criptoativos no âmbito da atividade? <small class="hint">(13G, campos 03/04)</small></label>
+    <select id="anexoB13Criptoativos"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+  <div><label>Perda da qualidade de residente no ano? <small class="hint">(13G, campos 05/06 — só se Sim acima)</small></label>
+    <select id="anexoB13PerdaResidencia"><option value="">-</option><option value="S">Sim</option><option value="N">Não</option></select>
+  </div>
+</div>
+</details>
 </div>
 
 <div class="painel" id="painel-anexoE">
@@ -4581,6 +4616,33 @@ indicares, assume-se o escalão mais baixo.</small></p>
     };
   }
 
+  // Quadro 13 (informações complementares): só os sub-quadros B (vendas/prestações dos
+  // últimos 3 anos) e G (criptoativos/perda da qualidade de residente) têm aqui interface
+  // própria — confirmado contra as instruções de preenchimento oficiais do Anexo B.
+  function lerQuadro13AnexoB() {
+    const vendas = {
+      n: document.getElementById("anexoB13VendasN").value || undefined,
+      n1: document.getElementById("anexoB13VendasN1").value || undefined,
+      n2: document.getElementById("anexoB13VendasN2").value || undefined
+    };
+    const prestacoes = {
+      n: document.getElementById("anexoB13PrestacoesN").value || undefined,
+      n1: document.getElementById("anexoB13PrestacoesN1").value || undefined,
+      n2: document.getElementById("anexoB13PrestacoesN2").value || undefined
+    };
+    const criptoativosValor = document.getElementById("anexoB13Criptoativos").value;
+    const criptoativos = criptoativosValor === "" ? undefined : criptoativosValor === "S";
+    const perdaResidenciaValor = document.getElementById("anexoB13PerdaResidencia").value;
+    const perdaResidencia = perdaResidenciaValor === "" ? undefined : perdaResidenciaValor === "S";
+
+    const temDados = Object.values(vendas).some(v => v !== undefined) ||
+      Object.values(prestacoes).some(v => v !== undefined) ||
+      criptoativos !== undefined || perdaResidencia !== undefined;
+    if (!temDados) return undefined;
+
+    return { vendas, prestacoes, criptoativos, perdaResidencia };
+  }
+
   function lerAnexoB() {
     const rendimentosBrutos = [...document.querySelectorAll("#tabelaAnexoBRendimentos tbody tr")].map(tr => ({
       codigo: tr.querySelector(".ab-r-codigo").value,
@@ -4608,6 +4670,7 @@ indicares, assume-se o escalão mais baixo.</small></p>
       quadro08: lerQuadro08AnexoB(),
       quadro09: lerQuadro09AnexoB(),
       quadro10: lerQuadro10AnexoB(),
+      quadro13: lerQuadro13AnexoB(),
       quadro17: lerQuadro17AnexoB(),
       categoriaA: {
         unicaEntidade: document.getElementById("anexoBUnicaEntidade").checked,
@@ -7633,6 +7696,14 @@ indicares, assume-se o escalão mais baixo.</small></p>
       document.getElementById("anexoB10DestinoUE").value = "";
       document.getElementById("anexoB10DestinoOutro").value = "";
       document.getElementById("anexoB10Modalidade").value = "";
+      document.getElementById("anexoB13VendasN").value = "";
+      document.getElementById("anexoB13VendasN1").value = "";
+      document.getElementById("anexoB13VendasN2").value = "";
+      document.getElementById("anexoB13PrestacoesN").value = "";
+      document.getElementById("anexoB13PrestacoesN1").value = "";
+      document.getElementById("anexoB13PrestacoesN2").value = "";
+      document.getElementById("anexoB13Criptoativos").value = "";
+      document.getElementById("anexoB13PerdaResidencia").value = "";
       document.getElementById("anexoB17001").value = "";
       document.getElementById("anexoB17002").value = "";
       document.querySelector("#tabelaAnexoB17Entidades tbody").innerHTML = "";
@@ -8378,6 +8449,18 @@ indicares, assume-se o escalão mais baixo.</small></p>
           document.getElementById("anexoB10DestinoUE").value = q10.destinoUE || "";
           document.getElementById("anexoB10DestinoOutro").value = q10.destinoOutro || "";
           document.getElementById("anexoB10Modalidade").value = q10.modalidadePagamento || "";
+        }
+
+        if (b.quadro13) {
+          const q13 = b.quadro13;
+          document.getElementById("anexoB13VendasN").value = (q13.vendas && q13.vendas.n) || "";
+          document.getElementById("anexoB13VendasN1").value = (q13.vendas && q13.vendas.n1) || "";
+          document.getElementById("anexoB13VendasN2").value = (q13.vendas && q13.vendas.n2) || "";
+          document.getElementById("anexoB13PrestacoesN").value = (q13.prestacoes && q13.prestacoes.n) || "";
+          document.getElementById("anexoB13PrestacoesN1").value = (q13.prestacoes && q13.prestacoes.n1) || "";
+          document.getElementById("anexoB13PrestacoesN2").value = (q13.prestacoes && q13.prestacoes.n2) || "";
+          if (q13.criptoativos !== undefined) document.getElementById("anexoB13Criptoativos").value = q13.criptoativos ? "S" : "N";
+          if (q13.perdaResidencia !== undefined) document.getElementById("anexoB13PerdaResidencia").value = q13.perdaResidencia ? "S" : "N";
         }
 
         if (b.quadro17) {

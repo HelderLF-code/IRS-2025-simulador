@@ -651,6 +651,47 @@ function parseQuadro10AnexoB(q10) {
   };
 }
 
+// Anexo B, Quadro 13 (informações complementares) — confirmado contra as instruções de
+// preenchimento oficiais do Anexo B fornecidas pelo utilizador. Só os sub-quadros B (total
+// das vendas/prestações de serviços dos últimos 3 anos, campos 1301-1306) e G (criptoativos/
+// perda da qualidade de residente, campos 03-06) têm aqui modelo próprio; os campos 03/04 e
+// 05/06 do G são pares Sim/Não que partilham uma única tag fixa (a do número mais baixo do
+// par) com valor "S"/"N" — confirmado o mesmo padrão já corrigido no Anexo L, Quadro 6/7 (ver
+// nota em build.js). Os restantes sub-quadros (13A subsídios, 13C rendimentos de anos
+// anteriores, 13D prédios com gastos do art.º 41.º, 13E floresta, 13F alojamento local em
+// área de contenção, 13H imóveis de alojamento local transferidos) ficam preservados tal
+// como vieram do XML, sem modelo próprio ainda — nomes de campo das respetivas tabelas por
+// confirmar contra um exemplo real preenchido.
+function parseQuadro13AnexoB(q13) {
+  if (!temConteudo(q13)) return { quadro13: undefined, quadro13Passthrough: undefined };
+
+  const vendas = { n: texto(q13, "AnexoBq13C1301"), n1: texto(q13, "AnexoBq13C1302"), n2: texto(q13, "AnexoBq13C1303") };
+  const prestacoes = { n: texto(q13, "AnexoBq13C1304"), n1: texto(q13, "AnexoBq13C1305"), n2: texto(q13, "AnexoBq13C1306") };
+  const temVendasOuPrestacoes = Object.values(vendas).some(v => v !== undefined) || Object.values(prestacoes).some(v => v !== undefined);
+
+  const criptoativosTxt = texto(q13, "AnexoBq13B03");
+  const criptoativos = criptoativosTxt === undefined ? undefined : criptoativosTxt === "S";
+  const perdaResidenciaTxt = texto(q13, "AnexoBq13B05");
+  const perdaResidencia = perdaResidenciaTxt === undefined ? undefined : perdaResidenciaTxt === "S";
+
+  const quadro13 = (temVendasOuPrestacoes || criptoativos !== undefined || perdaResidencia !== undefined)
+    ? { vendas, prestacoes, criptoativos, perdaResidencia }
+    : undefined;
+
+  // Preservam-se em 3 fragmentos separados, para poderem ser reinseridos nas posições certas
+  // relativas aos campos acima (ordem do impresso oficial: 13A, 13B, 13C, 13D, 13E, 13F, 13G,
+  // 13H) em vez de ficarem todos atirados para o fim.
+  const serializarTags = tags => tags.map(tag => serializar(filho(q13, tag))).filter(Boolean).join("") || undefined;
+  const passthroughAntes = serializarTags(["AnexoBq13AT01"]);
+  const passthroughMeio = serializarTags([
+    "AnexoBq13CT01", "AnexoBq13CT02", "AnexoBq13C1351", "AnexoBq13C1352",
+    "AnexoBq13DT01", "AnexoBq13C1371", "AnexoBq13C1372", "AnexoBq13B01", "AnexoBq13FT01"
+  ]);
+  const passthroughDepois = serializarTags(["AnexoBq13HT01"]);
+
+  return { quadro13, quadro13PassthroughAntes: passthroughAntes, quadro13PassthroughMeio: passthroughMeio, quadro13PassthroughDepois: passthroughDepois };
+}
+
 function parseAnexoB(anexoB) {
   if (!anexoB) return { anexoB: undefined, anexoBPassthrough: {}, anexoBTemDados: false };
 
@@ -718,25 +759,31 @@ function parseAnexoB(anexoB) {
   const q08 = filho(anexoB, "Quadro08");
   const q09b = filho(anexoB, "Quadro09");
   const q10b = filho(anexoB, "Quadro10");
+  const q13 = filho(anexoB, "Quadro13");
   const q17 = filho(anexoB, "Quadro17");
   b.quadro07 = parseQuadro07(q07);
   b.quadro08 = parseQuadro08AnexoB(q08);
   b.quadro09 = parseQuadro09AnexoB(q09b);
   b.quadro10 = parseQuadro10AnexoB(q10b);
+  const { quadro13, quadro13PassthroughAntes, quadro13PassthroughMeio, quadro13PassthroughDepois } = parseQuadro13AnexoB(q13);
+  b.quadro13 = quadro13;
   b.quadro17 = parseQuadro17(q17);
 
   const passthrough = {};
-  [11, 12, 13, 14, 15, 16, 18].forEach(i => {
+  [11, 12, 14, 15, 16, 18].forEach(i => {
     const numero = String(i).padStart(2, "0");
     const elQ = filho(anexoB, `Quadro${numero}`);
     if (temConteudo(elQ)) passthrough[`Quadro${numero}`] = serializar(elQ);
   });
+  if (quadro13PassthroughAntes) passthrough.Quadro13Antes = quadro13PassthroughAntes;
+  if (quadro13PassthroughMeio) passthrough.Quadro13Meio = quadro13PassthroughMeio;
+  if (quadro13PassthroughDepois) passthrough.Quadro13Depois = quadro13PassthroughDepois;
 
   // Sinal direto (a partir da estrutura do XML) de que há atividade real de Anexo B,
   // usado para decidir se se deve voltar a emitir os quadros 3B/5/6 ao reexportar
   // sem reduzir tudo a um "Não" implícito quando não há realmente nada preenchido.
   const anexoBTemDados = temConteudo(q01) || temConteudo(q04) || temConteudo(q05) || temConteudo(q06) ||
-    temConteudo(q07) || temConteudo(q08) || temConteudo(q09b) || temConteudo(q10b) || temConteudo(q17) ||
+    temConteudo(q07) || temConteudo(q08) || temConteudo(q09b) || temConteudo(q10b) || temConteudo(q13) || temConteudo(q17) ||
     Object.keys(passthrough).length > 0;
 
   return { anexoB: b, anexoBPassthrough: passthrough, anexoBTemDados };
