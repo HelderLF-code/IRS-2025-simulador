@@ -20,6 +20,12 @@ regenerar o `simulador-irs.html`.
 
 ## Estado atual
 
+- **Marcador visual de campos preenchidos**: qualquer input de texto/número/data ou select
+  com um valor (não vazio, nem a opção "(não indicado)") fica com um contorno e fundo verde
+  subtil, em todos os separadores. Atualiza-se em tempo real ao escrever/escolher (inclui
+  linhas de tabela criadas depois, por delegação de eventos) e também ao importar uma
+  declaração XML, para se ver logo o que veio preenchido. Não marca checkboxes — aí o estado
+  desmarcado já é um valor válido, não há "vazio" a assinalar.
 - Rosto (separador "Rosto" — inclui o agregado familiar, que corresponde ao Quadro 6):
   Quadros 1, 2, 3 (ano/NIF), 4/5 (tributação conjunta), 6 (dependentes, incluindo
   deficiência e guarda conjunta), 8A (residência fiscal — Continente/Açores/Madeira), 9

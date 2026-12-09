@@ -14,6 +14,8 @@
     --cor-fundo-subtil: #f3f2ee;
     --cor-acento: #2c2c2c;
     --cor-acento-texto: #ffffff;
+    --cor-preenchido-borda: #7a9a7e;
+    --cor-preenchido-fundo: #eef4ee;
     --raio: 8px;
   }
 
@@ -29,6 +31,9 @@
   label { display: inline-block; font-size: 0.82rem; margin-bottom: 3px; color: #3a3a37; }
   input, select { padding: 5px 7px; font-size: 0.88rem; border: 1px solid var(--cor-borda-forte); border-radius: 4px; background: #fff; color: var(--cor-texto); }
   input:focus, select:focus { outline: 2px solid #b9b8ae; outline-offset: 0; }
+  input.campo-preenchido, select.campo-preenchido {
+    border-color: var(--cor-preenchido-borda); background: var(--cor-preenchido-fundo);
+  }
   .tabela-scroll { overflow-x: auto; margin: 6px 0; }
   table { width: 100%; border-collapse: collapse; margin: 0; font-size: 0.85rem; }
   th, td { padding: 5px 6px; text-align: left; }
@@ -9098,6 +9103,34 @@ if (typeof module !== "undefined" && module.exports) {
     if (botao) botao.classList.add("ativo");
   };
 
+  // Marcador visual de campos preenchidos: dá um contorno/fundo verde subtil a qualquer
+  // input de texto/número/data ou select com um valor (não vazio, nem a opção
+  // "(não indicado)"). Não marca checkboxes — aí o estado desmarcado já é um valor válido
+  // (não há "vazio"), marcá-los só acrescentaria ruído visual. Serve para, num formulário
+  // tão extenso, ver rapidamente o que já foi preenchido manualmente ou importado do XML.
+  function campoEstaPreenchido(el) {
+    if (el.tagName === "SELECT") return el.value !== "";
+    if (el.type === "checkbox" || el.type === "radio" || el.type === "button" || el.type === "file") return null;
+    return el.value.trim() !== "";
+  }
+
+  function atualizarMarcadorCampo(el) {
+    const preenchido = campoEstaPreenchido(el);
+    if (preenchido === null) return;
+    el.classList.toggle("campo-preenchido", preenchido);
+  }
+
+  function atualizarTodosMarcadores() {
+    document.querySelectorAll("input, select").forEach(atualizarMarcadorCampo);
+  }
+
+  document.addEventListener("input", e => {
+    if (e.target.matches("input, select")) atualizarMarcadorCampo(e.target);
+  });
+  document.addEventListener("change", e => {
+    if (e.target.matches("input, select")) atualizarMarcadorCampo(e.target);
+  });
+
   // --- Modelos Excel (.xlsx) para preencher linhas de rendimentos fora da aplicação ---
   // Ficheiro .xlsx construído à mão (sem bibliotecas externas): é um ZIP com XML lá
   // dentro. A escrita usa sempre o método "store" (sem compressão) — mais simples, e o
@@ -15064,6 +15097,7 @@ if (typeof module !== "undefined" && module.exports) {
             `serão mantidos tal como estavam quando exportares de novo.`
           : "");
 
+      atualizarTodosMarcadores();
       calcular();
     };
     leitor.readAsText(ficheiro);
@@ -15085,6 +15119,8 @@ if (typeof module !== "undefined" && module.exports) {
     janela.document.write(html);
     janela.document.close();
   };
+
+  atualizarTodosMarcadores();
 </script>
 
 </body>
