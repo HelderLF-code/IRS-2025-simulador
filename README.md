@@ -692,6 +692,28 @@ regenerar o `simulador-irs.html`.
   Finanças e continuar a trabalhar a partir dela, em vez de começar sempre em branco.
   Testado com round-trip perfeito (importar e voltar a exportar sem alterar nada dá
   exatamente o mesmo ficheiro) em todos os exemplos fornecidos.
+- **Documentos anexados**: novo separador "Documentos" para carregar ficheiros de apoio
+  (comprovativos, a declaração XML original, a Demonstração de Liquidação da AT, etc.) —
+  ficam listados com nome, tipo, tamanho, data e uma nota editável, com opção de transferir
+  ou remover cada um. Guardados em base64 (`FileReader.readAsDataURL`), só no browser, nunca
+  enviados para lado nenhum; servem para facilitar a revisão de quem valida a estimativa e
+  como registo para consulta futura — mas só persistem entre sessões dentro de um "ficheiro
+  de trabalho" (ver abaixo), não fazem parte do XML (Modelo 3) oficial.
+- **Guardar/Abrir ficheiro de trabalho**: até agora só era possível exportar o Modelo 3
+  oficial (que não tem campo para despesas e-fatura, ajustes manuais, documentos anexados,
+  nem alguns regimes especiais sem campo XML confirmado — ver nota em `parse.js`) — ou seja,
+  dava para trabalhar no simulador, mas não para guardar o progresso e continuar depois.
+  Os botões "Guardar ficheiro de trabalho" (ação, junto a "Exportar XML") e "Abrir ficheiro
+  de trabalho" (topo da página, junto a "Importar XML") gravam/restauram TODO o estado da
+  aplicação num ficheiro `.json` descarregável: por baixo, embrulha o mesmo XML que
+  "Exportar XML" gera (reaproveitando toda a fidelidade do round-trip já testada, via
+  `construirModeloXML`/`processarXMLImportado`, ambos partilhados entre as duas
+  funcionalidades) mais um objeto `extras` com tudo o que não tem campo oficial — despesas
+  e-fatura, despesas da atividade da Categoria B, os 3 ajustes manuais da liquidação, nomes
+  dos titulares, idioma da carta, regimes especiais sem campo XML (deficiência do titular B,
+  ano do regime do IRS Jovem) e os documentos anexados. Testado de ponta a ponta: guardar,
+  recarregar a página do zero (simula fechar o browser) e reabrir repõe exatamente o mesmo
+  estado.
 - **Navegação por separadores**: o formulário está organizado em separadores (Agregado
   Familiar, Anexo A, Anexo B, Despesas e-Fatura, Anexo H) com uma barra lateral de
   navegação, para não ficar uma página só a crescer à medida que se adicionam anexos.

@@ -135,6 +135,15 @@
   <div id="avisoImportacao" style="display:none; margin-top:10px; font-size:0.85rem;"></div>
 </fieldset>
 
+<fieldset>
+  <label>Continuar um ficheiro de trabalho guardado anteriormente <small class="hint">(difere do XML:
+    inclui também despesas e-fatura, ajustes manuais, documentos anexados e outras opções sem campo
+    no Modelo 3 oficial — ver "Guardar ficheiro de trabalho", em baixo)</small></label><br><br>
+  <input type="file" id="ficheiroTrabalho" accept=".json">
+  <button type="button" onclick="abrirTrabalho()">Abrir ficheiro de trabalho</button>
+  <div id="avisoTrabalho" style="display:none; margin-top:10px; font-size:0.85rem;"></div>
+</fieldset>
+
 <input type="file" id="csvImportarGenerico" accept=".xlsx" style="display:none" onchange="processarImportacaoXLSX()">
 
 <datalist id="listaPaises">
@@ -395,6 +404,7 @@
     <button type="button" data-secao="anexoH" onclick="mostrarSecao('anexoH')">Anexo H</button>
     <button type="button" data-secao="anexoJ" onclick="mostrarSecao('anexoJ')">Anexo J</button>
     <button type="button" data-secao="anexoL" onclick="mostrarSecao('anexoL')">Anexo L</button>
+    <button type="button" data-secao="documentos" onclick="mostrarSecao('documentos')">Documentos</button>
   </nav>
   <div class="conteudo-secoes">
 
@@ -2682,12 +2692,36 @@ indicares, assume-se o escalão mais baixo.</small></p>
 </details>
 </div>
 
+<div class="painel" id="painel-documentos">
+<h2>Documentos</h2>
+<p class="aviso-topo">
+  Anexa aqui ficheiros de apoio (comprovativos, a declaração XML original, a Demonstração de
+  Liquidação da AT, trocas de email, etc.) para ficarem guardados junto deste modelo de
+  cálculo — facilita a revisão por quem vai validar a estimativa e serve de registo para
+  consulta futura. Os ficheiros ficam só no teu computador (guardados dentro do "ficheiro de
+  trabalho", nunca enviados para lado nenhum) e só persistem entre sessões se usares
+  "Guardar ficheiro de trabalho" e depois "Abrir ficheiro de trabalho" para continuar.
+</p>
+<div class="row">
+  <div style="flex:1 1 100%;">
+    <label>Adicionar ficheiro(s)</label>
+    <input type="file" id="ficheiroDocumentoNovo" multiple onchange="adicionarDocumentosAnexados()">
+  </div>
+</div>
+<table>
+  <thead><tr><th>Nome</th><th>Tipo</th><th>Tamanho</th><th>Nota</th><th>Adicionado em</th><th></th></tr></thead>
+  <tbody id="tabelaDocumentosAnexados"></tbody>
+</table>
+<p id="semDocumentosAnexados" class="hint">Ainda não anexaste nenhum documento.</p>
+</div>
+
   </div>
 </div>
 
 <div class="acoes">
   <button onclick="calcular()">Calcular estimativa</button>
   <button onclick="exportarXML()">Exportar XML (Modelo 3)</button>
+  <button onclick="guardarTrabalho()" title="Guarda TODO o estado atual (incluindo despesas e-fatura, ajustes manuais e documentos anexados) num ficheiro .json para continuares mais tarde — usa &quot;Abrir ficheiro de trabalho&quot;, no topo, para o reabrir.">Guardar ficheiro de trabalho</button>
   <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.9rem;">Idioma da carta
     <select id="cartaIdioma"><option value="pt">Português</option><option value="en">English</option><option value="fr">Français</option></select>
   </label>
@@ -4361,6 +4395,82 @@ indicares, assume-se o escalão mais baixo.</small></p>
   // diretamente (Anexos B/E/G/G1/H/J/L/SS, alguns quadros do Rosto, e secções
   // do Anexo A sem tabela própria). Guardam-se aqui para não se perderem ao exportar.
   let dadosPreservados = { extrasAnexoA: {}, anexoBExtrasQ03: {}, anexoBPassthrough: {}, anexoBTitularB: undefined, anexoBPassthroughTitularB: {}, anexoGPassthrough: {}, anexoHPassthrough: {}, anexoJPassthrough: {}, anexoLPassthrough: {}, rostoPassthrough: {}, anexosPassthrough: {}, grauIncapacidadeA: undefined };
+
+  // Documentos de apoio anexados pelo utilizador (separador "Documentos") — não fazem parte
+  // do Modelo 3 oficial, servem só para ficarem junto deste modelo de cálculo (revisão,
+  // consulta futura). Cada entrada: { id, nome, tipo, tamanho, nota, dataAdicionado,
+  // conteudoBase64 } — conteudoBase64 é o resultado de FileReader.readAsDataURL (já inclui o
+  // prefixo "data:<tipo>;base64,"). Só persistem entre sessões dentro de um "ficheiro de
+  // trabalho" (ver `guardarTrabalho`/`abrirTrabalho`) — a exportação XML (Modelo 3 oficial)
+  // nunca os inclui.
+  let documentosAnexados = [];
+
+  function formatarTamanhoFicheiro(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function escHTML(texto) {
+    return String(texto == null ? "" : texto)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function renderizarDocumentosAnexados() {
+    const tbody = document.getElementById("tabelaDocumentosAnexados");
+    tbody.innerHTML = documentosAnexados.map(doc => `
+      <tr>
+        <td>${escHTML(doc.nome)}</td>
+        <td>${escHTML(doc.tipo) || "—"}</td>
+        <td>${formatarTamanhoFicheiro(doc.tamanho)}</td>
+        <td><input type="text" value="${escHTML(doc.nota)}"
+          placeholder="nota opcional" oninput="atualizarNotaDocumentoAnexado('${doc.id}', this.value)"></td>
+        <td>${doc.dataAdicionado}</td>
+        <td>
+          <a href="${doc.conteudoBase64}" download="${escHTML(doc.nome)}">transferir</a>
+          &nbsp;|&nbsp;
+          <a href="#" onclick="removerDocumentoAnexado('${doc.id}'); return false;">remover</a>
+        </td>
+      </tr>`).join("");
+    document.getElementById("semDocumentosAnexados").style.display = documentosAnexados.length ? "none" : "block";
+  }
+
+  window.adicionarDocumentosAnexados = function () {
+    const input = document.getElementById("ficheiroDocumentoNovo");
+    const ficheiros = [...input.files];
+    if (!ficheiros.length) return;
+    let pendentes = ficheiros.length;
+    ficheiros.forEach(ficheiro => {
+      const leitor = new FileReader();
+      leitor.onload = function () {
+        documentosAnexados.push({
+          id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          nome: ficheiro.name,
+          tipo: ficheiro.type,
+          tamanho: ficheiro.size,
+          nota: "",
+          dataAdicionado: new Date().toLocaleDateString("pt-PT"),
+          conteudoBase64: leitor.result
+        });
+        pendentes -= 1;
+        if (pendentes === 0) {
+          renderizarDocumentosAnexados();
+          input.value = "";
+        }
+      };
+      leitor.readAsDataURL(ficheiro);
+    });
+  };
+
+  window.atualizarNotaDocumentoAnexado = function (id, nota) {
+    const doc = documentosAnexados.find(d => d.id === id);
+    if (doc) doc.nota = nota;
+  };
+
+  window.removerDocumentoAnexado = function (id) {
+    documentosAnexados = documentosAnexados.filter(d => d.id !== id);
+    renderizarDocumentosAnexados();
+  };
 
   // O Anexo J e o Anexo L têm, cada um, uma instância por sujeito passivo (A/B) — o XML real
   // da AT exporta um <AnexoJ>/<AnexoL> por titular quando ambos têm rendimentos do
@@ -7554,6 +7664,22 @@ indicares, assume-se o escalão mais baixo.</small></p>
     };
   }
 
+  function preencherDespesasEFatura(despesas) {
+    const d = despesas || {};
+    ["geraisFamiliares", "saude", "educacao", "imoveis", "exigenciaFatura"].forEach(chave => {
+      const chaveCapitalizada = chave.charAt(0).toUpperCase() + chave.slice(1);
+      const valores = d[chave] || {};
+      document.getElementById(`despesa${chaveCapitalizada}A`).value = valores.A || "";
+      document.getElementById(`despesa${chaveCapitalizada}B`).value = valores.B || "";
+    });
+  }
+
+  function preencherDespesasAtividadeCategoriaB(despesas) {
+    const d = despesas || {};
+    document.getElementById("despesaAtividadeCategoriaBA").value = d.A || "";
+    document.getElementById("despesaAtividadeCategoriaBB").value = d.B || "";
+  }
+
   window.atualizarQ11IVA = function () {
     const entidade = document.getElementById("q11Entidade").value;
     const ivaCheckbox = document.getElementById("q11IVA");
@@ -7875,11 +8001,14 @@ indicares, assume-se o escalão mais baixo.</small></p>
       Object.keys(dadosPreservados.anexoBPassthrough || {}).length);
   }
 
-  window.exportarXML = function () {
+  // Monta o modelo de dados do Modelo 3 oficial a partir do estado atual da interface —
+  // partilhado por `exportarXML` e por `guardarTrabalho` (o ficheiro de trabalho embrulha
+  // este mesmo XML, mais os campos sem equivalente oficial, ver nota mais abaixo).
+  function construirModeloXML() {
     const anexoBLido = lerAnexoB();
     flushAnexoJAtivo();
     flushAnexoLAtivo();
-    const model = {
+    return {
       agregado: lerAgregado(),
       anexoA: lerAnexoA(),
       anexoB: temAtividadeAnexoB(anexoBLido) ? anexoBLido : undefined,
@@ -7904,6 +8033,10 @@ indicares, assume-se o escalão mais baixo.</small></p>
       rostoPassthrough: dadosPreservados.rostoPassthrough,
       anexosPassthrough: dadosPreservados.anexosPassthrough
     };
+  }
+
+  window.exportarXML = function () {
+    const model = construirModeloXML();
     const xml = IRSXml.buildModelo3XML(model);
     const blob = new Blob([xml], { type: "application/xml" });
     const a = document.createElement("a");
@@ -7912,19 +8045,122 @@ indicares, assume-se o escalão mais baixo.</small></p>
     a.click();
   };
 
-  window.importarXML = function () {
-    const input = document.getElementById("ficheiroImportar");
+  // Campos sem equivalente no Modelo 3 oficial (por isso nunca entram no XML de
+  // `exportarXML`/`importarXML`): despesas e-fatura, despesas da atividade Cat. B, ajustes
+  // manuais da liquidação, idioma da carta, e os regimes especiais do titular sem campo XML
+  // confirmado (deficiência do titular B — a do titular A já vem do Rosto, Q03C01a, ver
+  // `processarXMLImportado` — e o ano do regime do IRS Jovem). Guardados à parte, dentro do
+  // "ficheiro de trabalho" (`guardarTrabalho`/`abrirTrabalho`), para não se perderem.
+  function lerExtrasTrabalho() {
+    return {
+      nomeA: document.getElementById("nomeA").value,
+      nomeB: document.getElementById("nomeB").value,
+      despesasEFatura: lerDespesasEFatura(),
+      despesasAtividadeCategoriaB: lerDespesasAtividadeCategoriaB(),
+      perdasARecuperar: document.getElementById("perdasARecuperar").value,
+      beneficioMunicipalPercentagem: document.getElementById("beneficioMunicipalPercentagem").value,
+      acrescimosColeta: document.getElementById("acrescimosColeta").value,
+      cartaIdioma: document.getElementById("cartaIdioma").value,
+      regimeDeficienciaA: document.getElementById("aRegimesDeficienciaA").checked,
+      regimeDeficienciaB: document.getElementById("aRegimesDeficienciaB").checked,
+      irsJovemOptaA: document.getElementById("aRegimesIrsJovemOptaA").checked,
+      irsJovemOptaB: document.getElementById("aRegimesIrsJovemOptaB").checked,
+      irsJovemAnoA: document.getElementById("aRegimesIrsJovemAnoA").value,
+      irsJovemAnoB: document.getElementById("aRegimesIrsJovemAnoB").value,
+      documentosAnexados
+    };
+  }
+
+  function aplicarExtrasTrabalho(extras) {
+    const ex = extras || {};
+    document.getElementById("nomeA").value = ex.nomeA || "";
+    document.getElementById("nomeB").value = ex.nomeB || "";
+    preencherDespesasEFatura(ex.despesasEFatura);
+    preencherDespesasAtividadeCategoriaB(ex.despesasAtividadeCategoriaB);
+    document.getElementById("perdasARecuperar").value = ex.perdasARecuperar || "";
+    document.getElementById("beneficioMunicipalPercentagem").value = ex.beneficioMunicipalPercentagem || "";
+    document.getElementById("acrescimosColeta").value = ex.acrescimosColeta || "";
+    document.getElementById("cartaIdioma").value = ex.cartaIdioma || "pt";
+    document.getElementById("aRegimesDeficienciaA").checked = !!ex.regimeDeficienciaA;
+    document.getElementById("aRegimesDeficienciaB").checked = !!ex.regimeDeficienciaB;
+    document.getElementById("aRegimesIrsJovemOptaA").checked = !!ex.irsJovemOptaA;
+    document.getElementById("aRegimesIrsJovemOptaB").checked = !!ex.irsJovemOptaB;
+    document.getElementById("aRegimesIrsJovemAnoA").value = ex.irsJovemAnoA || "";
+    document.getElementById("aRegimesIrsJovemAnoB").value = ex.irsJovemAnoB || "";
+    documentosAnexados = ex.documentosAnexados || [];
+    renderizarDocumentosAnexados();
+  }
+
+  // "Ficheiro de trabalho": ao contrário do XML (Modelo 3 oficial — só os campos que a
+  // declaração real tem), guarda TODO o estado desta aplicação, para poder fechar o
+  // navegador e continuar mais tarde exatamente de onde ficou. Embrulha o mesmo XML que
+  // `exportarXML` gera (reaproveita toda a fidelidade do round-trip já testada) dentro de um
+  // JSON com os extras acima — incluindo os documentos anexados.
+  window.guardarTrabalho = function () {
+    const model = construirModeloXML();
+    const xml = IRSXml.buildModelo3XML(model);
+    const pacote = {
+      formato: "simulador-irs-trabalho",
+      versao: 1,
+      geradoEm: new Date().toISOString(),
+      xml,
+      extras: lerExtrasTrabalho()
+    };
+    const blob = new Blob([JSON.stringify(pacote)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `trabalho-irs-${model.agregado.ano}-${model.agregado.nifA}.json`;
+    a.click();
+  };
+
+  window.abrirTrabalho = function () {
+    const input = document.getElementById("ficheiroTrabalho");
     const ficheiro = input.files[0];
-    if (!ficheiro) { alert("Escolhe primeiro um ficheiro XML."); return; }
+    if (!ficheiro) { alert("Escolhe primeiro um ficheiro de trabalho guardado."); return; }
 
     const leitor = new FileReader();
     leitor.onload = function () {
-      let dados;
+      let pacote;
       try {
-        dados = IRSXml.parseModelo3XML(leitor.result);
+        pacote = JSON.parse(leitor.result);
       } catch (erro) {
         alert("Não foi possível ler este ficheiro: " + erro.message);
         return;
+      }
+      if (!pacote || typeof pacote.xml !== "string") {
+        alert("Este ficheiro não parece ser um ficheiro de trabalho guardado por esta aplicação.");
+        return;
+      }
+      const importado = processarXMLImportado(pacote.xml);
+      if (!importado) return;
+      aplicarExtrasTrabalho(pacote.extras);
+      atualizarTodosMarcadores();
+      calcular();
+
+      const aviso = document.getElementById("avisoTrabalho");
+      aviso.style.display = "block";
+      aviso.innerHTML = `<strong>Ficheiro de trabalho reaberto.</strong>` +
+        (pacote.geradoEm ? ` Guardado em ${new Date(pacote.geradoEm).toLocaleString("pt-PT")}.` : "") +
+        ((pacote.extras && pacote.extras.documentosAnexados && pacote.extras.documentosAnexados.length)
+          ? ` ${pacote.extras.documentosAnexados.length} documento(s) anexado(s) restaurado(s) — ver separador "Documentos".`
+          : "");
+    };
+    leitor.readAsText(ficheiro);
+  };
+
+  // Corpo da importação de XML, extraído para uma função à parte (recebe o texto do XML
+  // diretamente, em vez de o ler de um FileReader) para poder ser reaproveitado por
+  // `abrirTrabalho` — um ficheiro de trabalho guardado por `guardarTrabalho` embrulha este
+  // mesmo XML (gerado pela mesma lógica de `exportarXML`) dentro de um JSON com extras que
+  // não têm campo no Modelo 3 oficial (despesas e-fatura, documentos anexados, etc.), para
+  // poder gravar e reabrir o estado completo do formulário, não só o que cabe no XML oficial.
+  function processarXMLImportado(xmlTexto) {
+      let dados;
+      try {
+        dados = IRSXml.parseModelo3XML(xmlTexto);
+      } catch (erro) {
+        alert("Não foi possível ler este ficheiro: " + erro.message);
+        return false;
       }
 
       document.getElementById("ano").value = dados.agregado.ano;
@@ -8908,7 +9144,15 @@ indicares, assume-se o escalão mais baixo.</small></p>
 
       atualizarTodosMarcadores();
       calcular();
-    };
+      return true;
+  }
+
+  window.importarXML = function () {
+    const input = document.getElementById("ficheiroImportar");
+    const ficheiro = input.files[0];
+    if (!ficheiro) { alert("Escolhe primeiro um ficheiro XML."); return; }
+    const leitor = new FileReader();
+    leitor.onload = function () { processarXMLImportado(leitor.result); };
     leitor.readAsText(ficheiro);
   };
 
